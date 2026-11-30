@@ -97,7 +97,7 @@ export function createDive(base, o) {
     pouch: [], charm: (o.charm || []).map((x) => ({ ...x })),
     carry: { pouch: o.carry?.pouch ?? E.carry.pouch, charm: Math.min(dm.charmSlotsMax ?? Infinity, Math.max(0, (o.carry?.charm ?? E.carry.charm) + (dm.charmSlots || 0))), ...(o.carry?.maxPlay ? { maxPlay: o.carry.maxPlay } : {}) },
     sudomari: !!o.sudomari, battleState: null,
-    zeni: 0, pity: { ...(o.pity || {}) }, greed: 0, godLuck: o.dungeon && content.dungeons?.[o.dungeon]?.godLuck ? content.dungeons[o.dungeon].godLuck : 1, banzuke, handLevels: {}, guestState: { ...(g.state || {}), ...(o.guestState || {}) }, presence: 0, rules: [],
+    zeni: 0, lockedKeys: o.lockedKeys || [], pity: { ...(o.pity || {}) }, greed: 0, godLuck: o.dungeon && content.dungeons?.[o.dungeon]?.godLuck ? content.dungeons[o.dungeon].godLuck : 1, banzuke, handLevels: {}, guestState: { ...(g.state || {}), ...(o.guestState || {}) }, presence: 0, rules: [],
     bosses: {}, map: null, row: 0, floorBanzuke: { ...banzuke },
     phase: 'map', here: null, battle: null, chase: null, reward: null, shop: null, bath: null, event: null, exit: null, landing: null,
     events: [], seenEv: [...(o.seenEvents || [])], flags: { used: {}, godRolled: false, ev: {} }, result: null,
@@ -770,6 +770,13 @@ export function finishBattle(base, D, B) {
       D.flags.godRolled = true;
       if (rng.chance(ok.godChance)) { const c = rollCard(base, D, rng, D.floor, { rar: 'ユニーク' }); if (c) loot.cards.push(c); }
     }
+  }
+  // 鍵の救済：本坑の層主を倒すと、まだ開いていない穴の鍵（その層で出る物）が必ず1つ報酬に入る
+  if (bt.kind === '層主' && (D.dungeon || 'honko') === 'honko' && D.lockedKeys?.length) {
+    const no = layerNo(base.content, layerAt(base.content, D.floor, D.dungeon));
+    const have = new Set([...D.pouch, ...D.charm].filter((x) => x.type === 'souvenir').map((x) => x.id));
+    const k = D.lockedKeys.find((id) => (base.content.souvenirs[id]?.layers?.[0] ?? 1) <= no && !have.has(id) && !loot.souvenirs.includes(id));
+    if (k) loot.souvenirs.push(k);
   }
   if (B.allInWin) { const c = rollCard(base, D, Rng.child(D.seed, 'reward', D.floor, bt.room, 'allin'), D.floor, { minGrade: R.minGrade, gradeUp: 1 }); if (c) loot.cards.push(c); }
   // 確変の転落（戦闘が終わるたび）

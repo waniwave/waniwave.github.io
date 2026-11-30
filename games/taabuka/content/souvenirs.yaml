@@ -202,35 +202,35 @@
   name: 屋台の暖簾の切れ端
   sell: 10
   weight: 1
-  layers: [1, 2]
+  layers: [1, 99]
   dungeons: [honko]
-  rate: 0.35
+  rate: 1.2
   use: 穴の鍵：持ち帰ると「屋台通り」が開く
   flavor: どこかの入口に合いそうだ。
 - id: sv_key_yu
   name: 湯けむり坑の下足札
   sell: 10
   weight: 1
-  layers: [2, 3]
+  layers: [2, 99]
   dungeons: [honko]
-  rate: 0.35
+  rate: 1.2
   use: 穴の鍵：持ち帰ると「湯けむり坑」が開く
   flavor: どこかの入口に合いそうだ。
 - id: sv_key_koujou
   name: 廃工場の入館証
   sell: 10
   weight: 1
-  layers: [3, 4]
+  layers: [3, 99]
   dungeons: [honko]
-  rate: 0.35
+  rate: 1.2
   use: 穴の鍵：持ち帰ると「廃工場」が開く
   flavor: どこかの入口に合いそうだ。
 - id: sv_key_urayama
   name: 裏山の鳥居の鍵
   sell: 10
   weight: 1
-  layers: [4, 5]
+  layers: [4, 99]
   dungeons: [honko]
-  rate: 0.35
+  rate: 1.2
   use: 穴の鍵：持ち帰ると「神社の裏山」が開く
   flavor: どこかの入口に合いそうだ。

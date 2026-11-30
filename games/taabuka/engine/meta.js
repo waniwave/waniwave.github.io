@@ -760,7 +760,7 @@ export function beginDive(base, H, o) {
   const D = createDive(base, {
     seed: o.seed, guest: L.guest, depth: L.depth, deck, seats, items, charm,
     relics: g?.relic ? [{ uid: `g_${g.relic}`, id: g.relic, guest: true }] : [],
-    pool: poolOf(base, H, L.guest), carry: carryOf(base, H, 0), guestState: { ...(L.choose?.[L.guest] || {}) }, seenEvents: H.records.seenEvents || [], pity: H.pity || {},
+    pool: poolOf(base, H, L.guest), carry: carryOf(base, H, 0), guestState: { ...(L.choose?.[L.guest] || {}) }, seenEvents: H.records.seenEvents || [], pity: H.pity || {}, lockedKeys: lockedKeys(base, H),
     ...(L.shibari ? { shibari: L.shibari } : {}), ...(L.warp ? { startFloor: L.warp } : {}), dungeon: L.dungeon || 'honko',
   });
   // 宿の内装の便利（暖簾＝始めの宿銭、湯＝体力の上限）
@@ -1151,6 +1151,12 @@ export function finishDive(base, H, D) {
 }
 
 // ───────────────────────── 型（稽古場Lv3〜）：極神札の力を記録し、どの札にも宿す ─────────────────────────
+
+/** まだ開いていない穴の鍵（蔵にも無い物） */
+export function lockedKeys(base, H) {
+  const C = base.content;
+  return Object.values(C.dungeons || {}).filter((d) => d.unlock?.key && !(H.dungeons || []).includes(d.id) && !H.stash.some((x) => x.id === d.unlock.key)).map((d) => d.unlock.key);
+}
 
 /** 型の状況：取れる極神札・取った型・1枚に宿せる数 */
 export function kataInfo(base, H) {
