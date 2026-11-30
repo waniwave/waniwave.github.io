@@ -299,3 +299,33 @@ export function godDescent(X, name) {
 }
 
 export { unitColor };
+
+/** 極神札を拾った：画面が割れて、スレの実況が流れる（くどくて良い） */
+export function kyokushinDrop(X, def) {
+  const el = overlay(X, 'kyokushin');
+  const posts = [
+    'キタ━━━━(ﾟ∀ﾟ)━━━━!!', ...(def.res || []), 'ソース出せ', 'は？極神？', '宿が揺れてる', 'これ帰らないとヤバいやつ', '懐に入れたら帰れ', '>>1 落ち着け',
+  ];
+  el.innerHTML = '<div class="crack"></div><div class="kgtitle"><small>極神札</small><b></b><i></i></div><div class="kgthread"></div>';
+  el.querySelector('.kgtitle b').textContent = def.name;
+  el.querySelector('.kgtitle i').textContent = def.text || '';
+  const th = el.querySelector('.kgthread');
+  posts.forEach((t, i) => {
+    const p = document.createElement('div');
+    p.className = 'kgpost';
+    p.innerHTML = `<span class="no">${i + 2}</span><span class="nm">名無しの宿泊客</span><span class="tx"></span>`;
+    p.querySelector('.tx').textContent = t;
+    th.append(p);
+    if (!X.queue.skipping) p.animate([{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }], { duration: dur(X, 260), delay: dur(X, 1300 + i * 380), fill: 'both' });
+  });
+  fade(X, el, [{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.93 }, { opacity: 0 }], 5600);
+  if (!X.queue.skipping) {
+    el.querySelector('.crack').animate([{ opacity: 0, transform: 'scale(1.4)' }, { opacity: 1, transform: 'scale(1)', offset: 0.2 }, { opacity: 0.85 }], { duration: dur(X, 900), fill: 'both' });
+    el.querySelector('.kgtitle').animate([{ opacity: 0, transform: 'translate(-50%,0) scale(3)', filter: 'blur(8px)' }, { opacity: 1, transform: 'translate(-50%,0) scale(1)', filter: 'none' }], { duration: dur(X, 700), delay: dur(X, 400), fill: 'both', easing: 'cubic-bezier(.2,.9,.3,1.3)' });
+    X.root?.animate?.([{ transform: 'translate(0,0)' }, { transform: 'translate(-6px,4px)' }, { transform: 'translate(5px,-5px)' }, { transform: 'translate(0,0)' }], { duration: dur(X, 420), iterations: 3 });
+  }
+  SE.god();
+  X.queue.later(() => sparkle(X.layer.clientWidth / 2, X.layer.clientHeight / 3, 120), 600);
+  X.queue.later(() => { SE.god(); sparkle(X.layer.clientWidth / 2, X.layer.clientHeight / 3, 80); }, 2400);
+  return 5600;
+}

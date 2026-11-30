@@ -51,4 +51,5 @@ curses:
   text: 全ての札がTier8扱い（強さが3〜60でばらつく）
   rule:
   - {名前: 全札を同Tier扱い, Tier: '8'}
-bosses: [en_b_honko_shinen_bantou, en_b_honko_shinen_okami, en_b_honko_shinen_tier, en_b_honko_shinen_sure, en_b_honko_shinen_kyaku, en_b_honko_shinen_men]
+bosses: [en_b_honko_shinen_bantou, en_b_honko_shinen_okami, en_b_honko_shinen_tier, en_b_honko_shinen_sure, en_b_honko_shinen_kyaku, en_b_honko_shinen_unei, en_b_honko_shinen_ketakui, en_b_honko_shinen_zei,
+  en_b_honko_shinen_men]

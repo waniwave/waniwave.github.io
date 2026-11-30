@@ -16,6 +16,9 @@ function norm(m, e) {
   return [mm, e + ex];
 }
 
+/** 桁の上限（10の何乗まで）。これを超える数は上限に張り付く（ゲームが壊れた証） */
+export const MAXLOG = 1e12;
+
 export class Big {
   /** @param {number} m @param {number} e */
   constructor(m = 0, e = 0) {
@@ -41,6 +44,20 @@ export class Big {
 
   /** 10^n */
   static pow10(n) { return new Big(1, n); }
+
+  /** 10^l（l は小数でよい）。桁は上限で止める（MAXLOG） */
+  static fromLog(l) {
+    if (!Number.isFinite(l)) return l > 0 ? new Big(1, MAXLOG) : new Big(0, 0);
+    const c = Math.min(MAXLOG, l);
+    const e = Math.floor(c);
+    return new Big(10 ** (c - e), e);
+  }
+
+  /** この数の k 乗（正の数だけ。0以下はそのまま） */
+  powr(k) {
+    if (this.m <= 0) return this;
+    return Big.fromLog(this.log10() * k);
+  }
 
   isZero() { return this.m === 0; }
   isNeg() { return this.m < 0; }

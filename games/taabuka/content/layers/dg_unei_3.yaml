@@ -1,0 +1,23 @@
+id: dg_unei_3
+dungeon: unei
+name: 修正パッチの源泉
+floors: [7, 9]
+line: 運営の地下・修正パッチの源泉
+palette: {bg: '#f0e6e6', ink: '#2a2520'}
+doors: {戦い: 44, 精鋭: 15, 宝: 11, 商い: 10, 湯: 9, 謎: 10}
+groups:
+- [en_f_unei_3a]
+- [en_f_unei_3b]
+- [en_f_unei_3c]
+- [en_f_unei_3d]
+- [en_f_unei_3a, en_f_unei_3b]
+- [en_f_unei_3c, en_f_unei_3d]
+- [en_f_unei_3a, en_f_unei_3c]
+- [en_f_unei_3b, en_f_unei_3d, en_f_unei_3a]
+elites: [en_f_unei_3e, en_kamige]
+bosses: [en_dg_unei]
+warden: en_kaerimichi
+stalker: en_shisen
+quirk:
+  name: Tier8の罠
+  params: {確率: 0.25}

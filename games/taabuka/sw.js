@@ -1,6 +1,6 @@
 // サービスワーカー：オフライン起動。BUILD ごとに先読みし直す（一覧は tools/release.mjs が書く）。
 // 新しい版が入っても勝手に切り替えない。宿の画面の「更新」で切り替える（SKIP_WAITING を受けたら入れ替わる）。
-const BUILD = '1.7.3';
+const BUILD = '1.8.0';
 const FILES = [
   './content/achievements.yaml',
   './content/affixes.yaml',
@@ -92,6 +92,10 @@ const FILES = [
   './content/layers/dg_kousha_2.yaml',
   './content/layers/dg_kousha_3.yaml',
   './content/layers/dg_kousha_soko.yaml',
+  './content/layers/dg_unei_1.yaml',
+  './content/layers/dg_unei_2.yaml',
+  './content/layers/dg_unei_3.yaml',
+  './content/layers/dg_unei_soko.yaml',
   './content/layers/dg_urayama_1.yaml',
   './content/layers/dg_urayama_2.yaml',
   './content/layers/dg_urayama_3.yaml',
@@ -113,6 +117,8 @@ const FILES = [
   './content/layers/layer3.yaml',
   './content/layers/layer4.yaml',
   './content/layers/layer5.yaml',
+  './content/sets/bakuchi/cards.yaml',
+  './content/sets/bakuchi/set.yaml',
   './content/sets/chahan/cards.yaml',
   './content/sets/chahan/set.yaml',
   './content/sets/gentei/cards.yaml',
@@ -210,6 +216,8 @@ const FILES = [
   './content/sets/koutei/regulars.yaml',
   './content/sets/koutei/relics.yaml',
   './content/sets/koutei/set.yaml',
+  './content/sets/kyokushin/cards.yaml',
+  './content/sets/kyokushin/set.yaml',
   './content/sets/maap/cards.yaml',
   './content/sets/maap/regulars.yaml',
   './content/sets/maap/relics.yaml',
@@ -264,6 +272,7 @@ const FILES = [
   './engine/epithet.js',
   './engine/format.js',
   './engine/ghost.js',
+  './engine/god.js',
   './engine/hand.js',
   './engine/hooks.js',
   './engine/keiko.js',
@@ -300,7 +309,9 @@ const FILES = [
   './ui/fx/queue.js',
   './ui/fx/shows.js',
   './ui/fx/silly.js',
+  './ui/graph.js',
   './ui/innart.js',
+  './ui/innsec.js',
   './ui/install.js',
   './ui/items.js',
   './ui/labels.js',

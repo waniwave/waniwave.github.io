@@ -478,7 +478,7 @@ button { font: inherit; color: inherit; }
 #coach.doing .cspot:has(~ .crings:not(:empty)) { border-color: transparent; animation: none; }
 
 /* レアリティ（作り直し仕様 D） */
-:root { --r0: #9a958b; --r1: #3f9a55; --r2: #3b73c4; --r3: #d4a017; --r4: #d4502c; --r5: #b04ad0; }
+:root { --r0: #9a958b; --r1: #3f9a55; --r2: #3b73c4; --r3: #d4a017; --r4: #d4502c; --r5: #b04ad0; --r6: #e8b400; }
 .rar { font-weight: 700; font-size: 13px; }
 .ins { color: #7a5a1a; font-size: 13px; }
 .ins.m { color: #a03ab0; font-weight: 700; }
@@ -1039,3 +1039,123 @@ button { font: inherit; color: inherit; }
 .rgrid, .shopg { margin: 4px 0 8px; }
 .tile.t-remove { --g: var(--bad); }
 .sheet .cdetail { max-height: 46vh; overflow: auto; margin: 6px 0 10px; }
+/* ───── 見える化 ───── */
+.dgwrap { margin: 8px 0; padding: 6px 6px 2px; background: #fbf7ee; border: 1.5px solid var(--line); border-radius: 8px; }
+.dglegend { display: flex; gap: 10px; font-size: 12px; font-weight: 700; }
+.dglegend .kv { color: #c0392b; } .dglegend .kc { color: #3a332b; }
+.dgraph { width: 100%; height: auto; display: block; }
+.dgraph .gl { stroke: #0001; stroke-width: 1; }
+.dgraph .gy, .dgraph .gx { font-size: 9px; fill: #8a7f70; text-anchor: end; }
+.dgraph .gx { text-anchor: middle; }
+.dgraph .lc { fill: none; stroke: #3a332b; stroke-width: 2; stroke-dasharray: 5 3; }
+.dgraph .lv { fill: none; stroke: #c0392b; stroke-width: 2.6; stroke-linejoin: round; }
+.dgraph .dv { fill: #3a332b; } .dgraph .dv.w { fill: #c0392b; }
+.dgraph .gg { font-size: 11px; font-weight: 900; fill: #b8860b; text-anchor: middle; font-family: var(--mincho); }
+/* 式：掛かった物が1項ずつ積まれる。大きい項ほど大きい字 */
+.calc .fml { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 3px; margin-top: 3px; min-height: 0; line-height: 1.1; }
+.calc .fml:empty, .calc .mtr:empty { display: none; }
+.fml .fo { font-weight: 900; color: #8a7f70; font-size: 12px; }
+.fml .fc { display: inline-flex; flex-direction: column; align-items: center; padding: 1px 4px; border-radius: 5px; background: #fff8; border: 1px solid #0002; font-family: var(--mincho); animation: fcin .22s ease-out; }
+.fml .fc b { font-weight: 900; font-size: 1em; white-space: nowrap; }
+.fml .fc small { font-size: 9px; color: #7a6f60; font-family: var(--gothic, sans-serif); white-space: nowrap; max-width: 6em; overflow: hidden; text-overflow: ellipsis; }
+.fml .k-s b { color: #2c5aa0; } .fml .k-m b { color: #b03a2e; }
+.fml .k-x { background: #fff2d6; border-color: #d4a01780; } .fml .k-x b { color: #8a4b00; }
+.fml .s-regular { background: #e8f3e4; } .fml .s-god, .fml .k-p { background: linear-gradient(90deg,#ffe6f2,#e6f0ff,#eaffea); border-color: #a070d0; }
+.fml .k-r { background: #eee; font-style: italic; }
+.fml .k-v { background: #2a2520; border-color: #2a2520; } .fml .k-v b { color: #ffe6a0; }
+@keyframes fcin { from { transform: scale(1.6); opacity: 0; } to { transform: none; opacity: 1; } }
+/* 桁メーター */
+.dmeter { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.dmbar { position: relative; flex: 1; height: 9px; border-radius: 5px; background: #0001; overflow: visible; }
+.dmbar .dmv { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: linear-gradient(90deg, #d9a441, #c0392b); transition: width .25s; }
+.dmbar .dmc { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; background: #2a2520; border-radius: 2px; }
+.dmeter.win .dmv { background: linear-gradient(90deg, #c0392b, #ff6a00); box-shadow: 0 0 6px #ff6a00a0; }
+.dmeter.over .dmv { background: linear-gradient(90deg, #ff004c, #ffb300, #39d353, #2f8bff, #b44cff); animation: dmrb 1s linear infinite; background-size: 200% 100%; }
+@keyframes dmrb { to { background-position: 200% 0; } }
+.dmeter .dml { font-size: 11px; font-weight: 800; white-space: nowrap; min-width: 4.5em; text-align: right; }
+.dmeter.win .dml { color: #c0392b; } .dmeter.over .dml { color: #8a2be2; }
+.calc { flex: 0 0 auto; min-height: 54px; row-gap: 0; padding: 3px 10px 4px; }
+.calc .fml, .calc .mtr { grid-column: 1 / -1; }
+.calc .fml { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; justify-content: flex-start; max-height: 34px; }
+.calc .fml::-webkit-scrollbar { display: none; }
+.calc .fml .fc { flex: 0 0 auto; }
+/* ───── 宿の断面図 ───── */
+.innmain { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 0 -6px; }
+.xrank { display: flex; gap: 8px; align-items: baseline; padding: 4px 10px; border: 1.5px solid #5a3a22; border-radius: 8px; background: #2a2520; color: #f6e8c6; font-size: 13px; margin: 0 6px; flex-shrink: 0; }
+.xrank b { font-family: var(--mincho); font-size: 17px; color: #ffd27a; }
+.xrank .go { margin-left: auto; font-weight: 700; }
+.innmain .okamisay { margin: 0 6px; padding: 3px 10px; border-radius: 10px 10px 10px 2px; background: #fbf7ee; border: 1px solid var(--line); font-size: 13px; font-weight: 700; line-height: 1.35; flex-shrink: 0; }
+.xsec { position: relative; width: 100%; aspect-ratio: 360 / 320; flex-shrink: 0; max-height: 62vh; margin: 0 auto; }
+.xsec .xart, .xsec .xart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.xsec button { position: absolute; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; border-radius: 4px; }
+.xroom { display: flex; align-items: flex-start; justify-content: flex-start; }
+.xroom:active, .xroom:hover { background: #ffd27a2a; box-shadow: 0 0 0 2px #d6a425 inset; }
+.xroom .xn { display: inline-flex; align-items: baseline; gap: 3px; margin: 2px; padding: 1px 5px; border-radius: 4px; background: #1b1612d0; color: #f6e8c6; line-height: 1.2; pointer-events: none; }
+.xroom .xn b { font-family: var(--mincho); font-size: clamp(10px, 3.1vw, 14px); }
+.xroom .xn i { font-style: normal; font-size: clamp(9px, 2.5vw, 11px); color: #ffd27a; }
+.xroom .xtag { position: absolute; right: 2px; top: -2px; padding: 6px 3px 3px; background: #c0392b; color: #fff; font-size: 10px; font-weight: 900; writing-mode: vertical-rl; border-radius: 0 0 3px 3px; box-shadow: 0 2px 3px #0005; animation: xtag 1.6s ease-in-out infinite; transform-origin: top center; pointer-events: none; }
+@keyframes xtag { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+.xroof span { display: none; }
+.xhole { display: flex; align-items: flex-end; justify-content: center; }
+.xhole b { margin-bottom: 4px; padding: 1px 10px; border-radius: 10px; background: #c0392bd0; color: #fff; font-family: var(--mincho); font-size: 14px; animation: xhole 2.2s ease-in-out infinite; }
+@keyframes xhole { 50% { box-shadow: 0 0 14px #ff6a00; } }
+/* ───── 極神札 ───── */
+.rar.god { font-weight: 900; padding: 0 6px; border-radius: 4px; color: #fff; background: linear-gradient(90deg, #ff004c, #ffb300, #39d353, #2f8bff, #b44cff); text-shadow: 0 1px 1px #0008; }
+.prem.god { border-color: #e8b400 !important; box-shadow: 0 0 0 2px #fff6 inset, 0 0 10px #ffcf40, 0 0 18px #ff6ad5aa; }
+.prem.god .foil { background: conic-gradient(from 0deg, #ff004c55, #ffb30055, #39d35355, #2f8bff55, #b44cff55, #ff004c55) !important; animation: godspin 4s linear infinite; mix-blend-mode: overlay; }
+@keyframes godspin { to { filter: hue-rotate(360deg); } }
+.godmark { position: absolute; right: 2px; bottom: 2px; z-index: 5; padding: 0 4px; border-radius: 3px; font-size: 9px; font-weight: 900; color: #fff; background: linear-gradient(90deg, #c00, #e8b400); letter-spacing: 1px; pointer-events: none; }
+.tile.r-極神 .tstar, .thing.r-極神 .rr { color: #fff !important; background: linear-gradient(90deg, #ff004c, #ffb300, #2f8bff, #b44cff); border-radius: 3px; padding: 0 3px; font-weight: 900; font-size: 9px; }
+.ov.kyokushin { inset: 0; background: radial-gradient(circle at 50% 30%, #4a0a2a, #000 75%); overflow: hidden; z-index: 60; }
+.ov.kyokushin .crack { position: absolute; inset: 0; background:
+  linear-gradient(115deg, transparent 49.6%, #fff9 49.8%, transparent 50.2%),
+  linear-gradient(62deg, transparent 49.7%, #fff7 49.9%, transparent 50.1%),
+  linear-gradient(160deg, transparent 49.7%, #fff6 49.9%, transparent 50.1%),
+  linear-gradient(20deg, transparent 69.7%, #fff5 69.9%, transparent 70.1%); }
+.ov.kyokushin .kgtitle { position: absolute; left: 50%; top: 9%; width: 86%; transform: translate(-50%,0); text-align: center; color: #fff; font-family: var(--mincho); }
+.ov.kyokushin .kgtitle small { display: inline-block; padding: 1px 10px; border-radius: 4px; font-size: 14px; font-weight: 900; letter-spacing: 6px; background: linear-gradient(90deg, #ff004c, #ffb300, #39d353, #2f8bff, #b44cff); }
+.ov.kyokushin .kgtitle b { display: block; margin-top: 8px; font-size: clamp(26px, 9vw, 44px); line-height: 1.15; text-shadow: 0 0 14px #ffcf40, 0 0 30px #ff6ad5; }
+.ov.kyokushin .kgtitle i { display: block; margin-top: 8px; font-style: normal; font-size: 13px; color: #ffe6a0; line-height: 1.45; }
+.ov.kyokushin .kgthread { position: absolute; left: 6%; right: 6%; bottom: 4%; top: 46%; overflow: hidden; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.kgpost { background: #f4efe4ee; color: #1b1612; padding: 2px 8px; border-radius: 3px; font-family: var(--gothic, sans-serif); }
+.kgpost .no { color: #2f4f9c; font-weight: 700; margin-right: 6px; } .kgpost .nm { color: #2a7a2a; font-weight: 700; margin-right: 6px; font-size: 11px; }
+/* ───── 博打 ───── */
+.ops .btn.allin { flex: 0.9 1 0; background: linear-gradient(180deg, #2a2520, #000); color: #ffd27a; border-color: #c0392b; font-weight: 900; font-size: 13px; letter-spacing: -0.5px; }
+.ops .btn.allin:disabled { opacity: .35; }
+.top .gbar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; font-size: 12px; }
+.gbar .gb { padding: 0 6px; border-radius: 9px; background: #2a252012; border: 1px solid var(--line); white-space: nowrap; }
+.gbar .gb b { font-family: var(--mincho); }
+.gbar .greed b { color: #b8860b; } .gbar .greed.hot { background: #ffe9a8; border-color: #d4a017; animation: xhole 1.8s infinite; }
+.gbar .godp { color: #c00; }
+.gbar .kakuhen { background: linear-gradient(90deg, #ff004c, #ffb300, #39d353, #2f8bff, #b44cff); color: #fff; font-weight: 900; border: 0; animation: dmrb 1s linear infinite; background-size: 200% 100%; }
+.pushrow { display: flex; align-items: center; gap: 6px; margin: 6px 0; padding: 6px; border: 2px dashed #c0392b; border-radius: 10px; background: #fff5f0; }
+.pushrow .pl { font-family: var(--mincho); font-weight: 900; color: #c0392b; white-space: nowrap; }
+.pushrow .btn { flex: 1; min-height: 40px; font-weight: 900; }
+.pushrow .btn.cho { background: #1d1a16; color: #fff; } .pushrow .btn.han { background: #b03a2e; color: #fff; }
+p.dice { font-size: 20px; font-weight: 900; text-align: center; } p.dice.win { color: #c0392b; } p.dice.lose { color: var(--quiet); }
+.diceov { position: fixed; inset: 0; z-index: 80; background: #000c; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #fff; }
+.diceov .tsubo { width: 110px; height: 90px; border-radius: 50% 50% 12px 12px; background: radial-gradient(circle at 40% 30%, #8a5a3a, #3a2214); display: flex; align-items: center; justify-content: center; font-family: var(--mincho); font-size: 30px; color: #e8d6b0; transition: transform .35s; animation: tsubo .18s ease-in-out infinite alternate; }
+.diceov .tsubo.up { transform: translateY(-50px) rotate(-12deg); animation: none; }
+@keyframes tsubo { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+.diceov .dd { font-size: 72px; line-height: 1; }
+.diceov .dres { font-family: var(--mincho); font-size: 22px; font-weight: 900; min-height: 1.4em; text-align: center; }
+.diceov.win .dres { color: #ffd27a; text-shadow: 0 0 12px #ff6a00; } .diceov.lose .dres { color: #aaa; }
+.greedx { color: #b8860b; font-size: 1.15em; }
+header.top { flex-wrap: wrap; }
+header.top .gbar { flex-basis: 100%; }
+.post.godpost { border-left: 4px solid #e8b400; background: #fff8dc; }
+@media (max-height: 640px) {
+  .calc .fml { max-height: 22px; }
+  .fml .fc small { display: none; }
+  .fml .fc { padding: 0 3px; }
+  .dmbar { height: 6px; }
+  .dmeter .dml { font-size: 10px; }
+  .infobox { min-height: 40px; max-height: 60px; font-size: 13px; }
+}
+@media (max-width: 360px) {
+  .ops .btn.allin { font-size: 11px; letter-spacing: -1px; padding: 0 2px; }
+}
+@media (max-height: 600px) {
+  .calc .fml { display: none; }
+  .calc { min-height: 48px; }
+}

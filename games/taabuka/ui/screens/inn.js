@@ -5,6 +5,7 @@ import { encodeGhost, decodeGhost } from '../../engine/ghost.js';
 import { installButton, canOfferInstall } from '../install.js';
 import { shihanInfo } from '../../engine/keiko.js';
 import { innArt } from '../innart.js';
+import { innSection } from '../innsec.js';
 import { h, tip, toast, pick, sheet, holdButton, esc, confirmSheet } from '../dom.js';
 import { thingEl, pickThing, thingTip, tileEl } from '../things.js';
 import { catColor, catGlyph, slotLabel, rarOfCard, ATTR_KIND, attrExplain, comboEffText, floorName } from '../labels.js';
@@ -14,7 +15,7 @@ import { confetti, shards } from '../fx/particles.js';
 import { nameOf, sellValue } from '../../engine/dive.js';
 import {
   facility, facilityDef, upgradeInfo, upgrade, stashRoom, overflowNow, sudoInfo, sudoDeck, upgradeSudo, setSudoTheme, toggleDeck, sell, choubaGoods, buyChouba, canTakeStarter, takeStarter, pawnGoods, pawnInfo, borrowPawn, returnPawn, setShibari, shibariList, dailyInfo, readShare,
-  shikomiMenu, applyShikomi, basicGoods, buyBasic, decorState, buyDecor, weeklyInfo, exchangeSouvenir, careInfo, careRegular, dungeonList, souvenirsOf, deckGoods, buyDeck, comboGoods, buyCombo, copyInfo, copyCard, fuseInfo, fuseCards, kuyoPrice, kuyo, prepInfo, insurable, charmable, premium, returnRate, carryOf, warpChoices,
+  shikomiMenu, applyShikomi, kataInfo, takeKata, putKata, dropKata, kataCost, basicGoods, buyBasic, decorState, buyDecor, weeklyInfo, exchangeSouvenir, careInfo, careRegular, dungeonList, souvenirsOf, deckGoods, buyDeck, comboGoods, buyCombo, copyInfo, copyCard, fuseInfo, fuseCards, kuyoPrice, kuyo, prepInfo, insurable, charmable, premium, returnRate, carryOf, warpChoices,
 } from '../../engine/meta.js';
 
 const FAC_TEXT = {
@@ -22,7 +23,7 @@ const FAC_TEXT = {
   kura: (f) => `札${f.caps?.card}・常連客${f.caps?.regular}・品${f.caps?.item}・お土産${f.caps?.souvenir}種${f.copyUpTo ? `・複製（${f.copyUpTo}まで）` : ''}`,
   monooki: (f) => `懐${f.pouch}・お守り袋${f.charm}`,
   kyakuma: (f) => `持ち込み席${f.seats}`,
-  keiko: (f) => `一度に出せる札 ${f.maxPlay}枚`,
+  keiko: (f) => `一度に出せる札 ${f.maxPlay}枚${f.kata ? `・型 札1枚に${f.kata}つ` : ''}`,
   kamidana: (f) => `戻り${Math.round(f.returnRate * 100)}%・掛け金${Math.round(f.premium * 100)}%`,
   shikomi: (f) => `仕込み${f.enh.length}種${f.ed?.length ? `・版${f.ed.length}` : ''}${f.seal?.length ? '・判' : ''}`,
 };
@@ -78,23 +79,24 @@ export function innScreen(ctx) {
   const H = ctx.H();
   const root = h('div.scr.inn');
   function render() {
-    const rows = (base.content.facilities || []).map((f) => {
-      const lv = H.facilities[f.id] ?? 1;
+    const fac = {};
+    for (const f of base.content.facilities || []) {
       const up = upgradeInfo(base, H, f.id);
-      const row = h('button.facrow', { type: 'button', onclick: () => ctx.go.facility(f.id) }, [
-        h('div.fn', {}, [h('b', { text: f.name }), h('span.lv', { text: `Lv${lv}` })]),
-        h('div.fe', { text: effText(base, H, f.id, lv) }),
-        h(`div.fu${up.ok ? '.ok' : ''}`, { text: up.max ? '―' : up.next?.ready === false ? '―' : up.ok ? '改装できる' : `次 ${costText(base, up.cost)}` }),
-      ]);
-      return row;
-    });
+      fac[f.id] = { name: f.name, lv: H.facilities[f.id] ?? 1, ok: !!up.ok && !up.max };
+    }
     const room = stashRoom(base, H);
     put(root, 
       top('宿', H, null),
       ctx.updateReady?.() ? h('button.btn.update', { type: 'button', onclick: () => ctx.applyUpdate() }, ['新しい版があります。更新する']) : null,
-      (() => { const ds = decorState(base, H); const ok = base.content.flavor?.okami || []; const day = Math.floor((Date.now() + 9 * 3600e3) / 86400e3); return h('button.innart', { type: 'button', onclick: () => ctx.go.decor() }, [h('div.art', { html: innArt(ds) }), ok.length ? h('div.okamisay', { text: `女将「${ok[day % ok.length]}」` }) : null, h('div.rank', {}, [h('b', { text: ds.rank }), h('span', { text: ds.nextRank ? `格 ${ds.pts}／次「${ds.nextRank.name}」${ds.nextRank.pts}` : `格 ${ds.pts}` }), h('span.go', { text: '内装 ›' })])]); })(),
-      h('div.recs', { text: `最深 B${H.records.deepest}・最大論破値 ${format(H.records.maxV)}・脱出 ${H.records.extracts}・未帰還 ${H.records.deaths}` }),
-      h('div.facs', {}, rows),
+      (() => {
+        const ds = decorState(base, H); const ok = base.content.flavor?.okami || []; const day = Math.floor((Date.now() + 9 * 3600e3) / 86400e3);
+        return h('main.innmain', {}, [
+          h('button.xrank', { type: 'button', onclick: () => ctx.go.decor() }, [h('b', { text: ds.rank }), h('span', { text: ds.nextRank ? `格 ${ds.pts}／次「${ds.nextRank.name}」${ds.nextRank.pts}` : `格 ${ds.pts}` }), h('span.go', { text: '内装 ›' })]),
+          ok.length ? h('div.okamisay', { text: `女将「${ok[day % ok.length]}」` }) : null,
+          innSection(ds, fac, (id) => ctx.go.facility(id), () => { if (!room.over) ctx.go.prep(); }, () => ctx.go.decor()),
+          h('div.recs', { text: `最深 B${H.records.deepest}・最大論破値 ${format(H.records.maxV)}・脱出 ${H.records.extracts}・未帰還 ${H.records.deaths}` }),
+        ]);
+      })(),
       room.over ? h('p.warn', { text: `蔵があふれている（${roomText(room)}）。売ってから潜る` }) : null,
       h('footer.innbar', {}, [
         h('nav.innnav', {}, [
@@ -274,6 +276,7 @@ export function facilityScreen(ctx, id) {
           h('h3', { text: `師範　いま ${H.records.dan ?? 0}段` }),
           s.max ? h('p.ok', { text: '免許皆伝' }) : h('p', { text: `${s.name}：主張 ${format(s.claim)}・${s.turns}ターン・勝つと宿銭＋${s.reward}` }),
           s.max ? null : h('button.btn.main', { type: 'button', onclick: () => ctx.go.keiko('shihan') }, [`${s.dan}段に挑む`]),
+          ...kataBody(),
         ];
       }
       case 'kamidana':
@@ -336,6 +339,39 @@ export function facilityScreen(ctx, id) {
         ])))
         : h('p.q', { text: '合わせられる札は、まだ無い' }),
     ];
+  }
+
+  /** 稽古場の型（極神札の力を記録し、どの札にも宿す） */
+  function kataBody() {
+    const K = kataInfo(base, H);
+    const C = base.content;
+    const out = [h('h3', { text: `型　札1枚に${K.per}つまで` })];
+    if (!K.per) { out.push(h('p.q', { text: '改装（Lv3）すると、持ち帰った極神札の型を取れる' })); return out; }
+    if (K.takeable.length) {
+      out.push(h('p', { text: `型を取れる極神札（${K.cost.take.zeni}）` }));
+      out.push(grid(K.takeable.map((gid) => tileFor(`kt_${gid}`, { type: 'card', id: gid, uid: `kt_${gid}`, rar: '極神' }, {
+        label: `型を取る（宿銭${K.cost.take.zeni}）`, ok: H.zeni >= K.cost.take.zeni, reason: '宿銭が足りない',
+        run: () => act(() => { takeKata(base, H, gid); toast(`「${C.cards[gid].name}」の型を取った`); }),
+      })), '無い'));
+    }
+    out.push(h('p', { text: `取った型 ${K.kata.length}` }));
+    out.push(grid(K.kata.map((gid) => tileFor(`kk_${gid}`, { type: 'card', id: gid, uid: `kk_${gid}`, rar: '極神' }, {
+      label: '札に宿す', ok: true,
+      run: async () => {
+        const cards = H.stash.filter((x) => x.type === 'card' && !C.cards[x.id]?.god && !(x.kata || []).includes(gid) && (x.kata?.length || 0) < K.per);
+        const u = await pickThing(base, app, `「${C.cards[gid].name}」を宿す札`, cards, { note: '同じカテゴリの札に宿すと1.5倍。宿した札は未帰還でも宿に戻る', yes: '宿す', price: (x) => `${kataCost(base, H, x.uid).zeni}` });
+        if (u) act(() => { putKata(base, H, u, gid); toast(`型を宿した`); });
+      },
+    })), 'まだ無い'));
+    const hosts = H.stash.filter((x) => x.kata?.length);
+    if (hosts.length) {
+      out.push(h('p', { text: '型の宿った札' }));
+      out.push(grid(hosts.map((x) => tileFor(`kh_${x.uid}`, x, {
+        badge: `型${x.kata.length}`, label: `型を外す（${C.cards[x.kata.at(-1)]?.name}）`, ok: true,
+        run: () => act(() => { dropKata(base, H, x.uid, x.kata.at(-1)); toast('型を外した'); }),
+      })), ''));
+    }
+    return out;
   }
 
   function render() {
@@ -930,7 +966,11 @@ export function boardScreen(ctx) {
     }
     if (tab === '噂') {
       const rs = H.rumors || [];
+      const ms = H.matsuri || [];
       return [
+        ms.length ? h('h3', { text: '祭り' }) : null,
+        ms.length ? h('div.thread', {}, ms.slice(0, 8).flatMap((m, i) => m.lines.map((t, k) => h(`div.post${m.what === 'god' ? '.godpost' : ''}`, {}, [h('div.ph', { text: `${i * 4 + k + 1}：名無しの宿泊客` }), h('div.pb', { text: t })])))) : null,
+        h('h3', { text: 'コンボの噂' }),
         rs.length ? h('div.mlist', {}, rs.map((r) => h('div.attrrow', {}, [h('div', {}, [h('b', { text: `「${C.cards[r.card]?.name ?? '？'}」` }), h('div.ax', { text: `には相方がいるらしい（札${r.n}枚のコンボ）` })])]))) : h('p.q', { text: 'まだ噂は無い' }),
       ];
     }

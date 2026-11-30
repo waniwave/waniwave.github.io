@@ -20,13 +20,13 @@ export const catColor = (c) => CAT[c]?.[1] ?? '#777';
 export const GRADE_COLOR = { 並: 'var(--g-並)', 上: 'var(--g-上)', 特上: 'var(--g-特上)', 極: 'var(--g-極)', 神: 'var(--g-神)' };
 
 /** レアリティの枠の色（CSS の値）。ミシックは虹 */
-export const RAR_VAR = { コモン: 'var(--r0)', アンコモン: 'var(--r1)', レア: 'var(--r2)', レジェンダリー: 'var(--r3)', ユニーク: 'var(--r4)', ミシック: 'var(--r5)' };
-export const RAR_SHORT = { コモン: 'C', アンコモン: 'UC', レア: 'R', レジェンダリー: 'L', ユニーク: 'U', ミシック: 'M' };
+export const RAR_VAR = { コモン: 'var(--r0)', アンコモン: 'var(--r1)', レア: 'var(--r2)', レジェンダリー: 'var(--r3)', ユニーク: 'var(--r4)', ミシック: 'var(--r5)', 極神: 'var(--r6)' };
+export const RAR_SHORT = { コモン: 'C', アンコモン: 'UC', レア: 'R', レジェンダリー: 'L', ユニーク: 'U', ミシック: 'M', 極神: 'G' };
 /** レアリティの段（1〜6）と星。上下が一目でわかるように星の数で出す */
-export const RAR_RANK = { コモン: 1, アンコモン: 2, レア: 3, レジェンダリー: 4, ユニーク: 5, ミシック: 6 };
-export const rarStars = (r) => '★'.repeat(RAR_RANK[r] ?? 1);
+export const RAR_RANK = { コモン: 1, アンコモン: 2, レア: 3, レジェンダリー: 4, ユニーク: 5, ミシック: 6, 極神: 7 };
+export const rarStars = (r) => (r === '極神' ? '極神' : '★'.repeat(RAR_RANK[r] ?? 1));
 /** 説明窓の見出しに付けるレアリティ（星＋名前＋6段中の何段目） */
-export const rarHead = (r) => `<span class="rar" style="color:${RAR_VAR[r]}">${'★'.repeat(RAR_RANK[r] ?? 1)}<span class="rar0">${'☆'.repeat(6 - (RAR_RANK[r] ?? 1))}</span> ${r}</span>`;
+export const rarHead = (r) => r === '極神' ? '<span class="rar god">極神</span>' : `<span class="rar" style="color:${RAR_VAR[r]}">${'★'.repeat(RAR_RANK[r] ?? 1)}<span class="rar0">${'☆'.repeat(6 - (RAR_RANK[r] ?? 1))}</span> ${r}</span>`;
 /** 札の個体のレアリティ（無ければ種類の最低） */
 export function rarOfCard(balance, x, def) {
   if (x?.rar && balance.rarity.defs[x.rar]) return x.rar;

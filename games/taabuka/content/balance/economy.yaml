@@ -118,3 +118,22 @@ ghost: { turns: 5, claimMul: 1.0, firstWinZeni: 300, enemy: en_ghost }
 
 # 稽古場（中身）：打ち込み台＝木人に turns ターン打ち込み論破値の合計を記録。師範＝段位ごとの強敵（主張 claim×growth^(段−1)、turns ターンで体力を削り切る攻め）。勝つと宿銭 zeni×段
 keiko: { dummy: { turns: 3, enemy: en_mokujin }, shihan: { enemy: en_shihan, claim: 400, growth: 4, turns: 5, zeni: 150, max: 20 } }
+
+# 極神札（engine/god.js godChance）：B16 から、札を1枚引くたびに base。1階ごとに×perFloor、気配1ごとに＋perPresence、深度1ごとに＋perDepth。上限 max
+god: { from: 16, base: 0.004, perFloor: 1.12, perPresence: 0.04, perDepth: 0.05, max: 0.05 }
+# 型（稽古場Lv3〜）：極神札の型を取る費用（1種1回）と、札に宿す費用（その札に既に宿っている型の数だけ×grow）
+kata: { take: { zeni: 3000 }, put: { zeni: 8000, grow: 4, souvenirs: 1 } }
+
+# ───── 博打（第3弾） ─────
+# 欲張り倍率：脱出せずに下りた階1つごとに、持ち帰る宿銭×per（累積）。未帰還なら全部失う
+greed: { per: 1.2, max: 1.0e9 }
+# 宿銭の伸び：戦闘の宿銭×grow^(階−1)。B16 まで low、B17 から high
+zeniGrowth: { low: 1.12, high: 1.5, cap: 1.0e12 }
+# 天井：ミシックが出ないまま札を mythic 枚引くと、次はミシック確定。B16 から極神が出ないまま god 枚引くと極神確定。数は見せる
+pity: { mythic: 90, god: 160 }
+# 倍プッシュ（報酬で丁半）：当たれば宿銭×2・札の候補が全部レアリティ1段上。外れたらその報酬は没収
+push: { win: 0.5 }
+# 確変：おふざけ札・博打札で突入。突入中は出しごとに hit の確率で×mul。戦闘が終わるたび drop の確率で転落（底の呪い1つごとに＋perCurse）
+kakuhen: { enter: 0.35, hit: 0.2, mul: 77, drop: 0.2, perCurse: 0.05, deepEnter: 0.2 }
+# 全ツッパ：手札を全部1回で出す（戦闘に1回）。採点札1枚ごとに×per。倒し切れば報酬の宿銭×2・札1枚追加。倒し切れなければ、このターンの出しと流しが0
+allIn: { per: 3 }

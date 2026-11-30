@@ -189,7 +189,7 @@ export function computeScore(o) {
     const seal = card.seal && balance.hands.seals[card.seal];
     // 朱判・刻印「もう1回」・効果の無い札のレアリティ（レジェンダリー2回〜ミシック5回）
     const def = env.content.cards?.[card.id];
-    const vanilla = def && !(def.listen?.length) && !(def.rules?.length) && !(def.hooks) && card.rar ? rarDef(balance, card.rar).vanilla : 1;
+    const vanilla = def && !(def.listen?.length) && !(def.rules?.length) && !(def.hooks) && !(def.god?.length) && card.rar ? rarDef(balance, card.rar).vanilla : 1;
     const extra = (card.ins || []).reduce((n, x) => n + (env.content.affixes?.[String(x).split(':')[0]]?.times || 0), 0);
     const times = vanilla + extra + (seal && seal.retrigger ? seal.retrigger : 0);
     for (let r = 0; r < times; r++) {

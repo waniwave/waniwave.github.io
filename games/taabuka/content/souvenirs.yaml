@@ -190,6 +190,14 @@
   rate: 3
   use: 内装・両替
   flavor: 屋根の一番上にあったもの。
+- id: sv_dg_unei
+  name: 修正パッチのかけら
+  sell: 500
+  weight: 1
+  dungeons: [unei]
+  rate: 3
+  use: 内装・両替
+  flavor: 貼ると、少しだけ弱くなる。
 - id: sv_key_yatai
   name: 屋台の暖簾の切れ端
   sell: 10

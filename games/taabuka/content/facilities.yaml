@@ -58,7 +58,10 @@
 
 - id: keiko
   name: 稽古場
-  text: 一度に出せる札の枚数を増やす
+  text: 一度に出せる札の枚数を増やす。Lv3から極神札の「型」を取り、どの札にも宿せる
   levels:
     - { effect: { maxPlay: 5 } }
     - { cost: { zeni: 2500, souvenirs: { sv_tsunokakera: 1, sv_taajirushi: 1 } }, effect: { maxPlay: 6 } }
+    - { cost: { zeni: 20000, souvenirs: { sv_tsunokakera: 2, sv_taajirushi: 2 } }, effect: { kata: 1 } }    # 型取り：極神札の型を取って記録できる。札1枚に型1つ
+    - { cost: { zeni: 200000, souvenirs: { sv_tsunokakera: 4, sv_taajirushi: 4 } }, effect: { kata: 2 } }   # 札1枚に型2つ
+    - { cost: { zeni: 5000000, souvenirs: { sv_tsunokakera: 8, sv_taajirushi: 8 } }, effect: { kata: 4 } }  # 札1枚に型4つ

@@ -7,7 +7,7 @@ ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'content')
 def L(i):
     return yaml.safe_load(open(os.path.join(ROOT, 'layers', f'layer{i}.yaml')))
 HONKO = {i: L(i) for i in range(1, 6)}
-TINT = {'yatai': '#f4e7d2', 'kousha': '#e9ebe6', 'yukemuri': '#e3eef0', 'gesen': '#ece6f4', 'koujou': '#e6e8ea', 'kakolog': '#efe9d6', 'urayama': '#e7efdf', 'yaneura': '#f3e4cf'}
+TINT = {'unei': '#f0e6e6', 'yatai': '#f4e7d2', 'kousha': '#e9ebe6', 'yukemuri': '#e3eef0', 'gesen': '#ece6f4', 'koujou': '#e6e8ea', 'kakolog': '#efe9d6', 'urayama': '#e7efdf', 'yaneura': '#f3e4cf'}
 CURSES = yaml.safe_load(open(os.path.join(ROOT, 'layers', 'beyond.yaml')))['curses']
 
 # id, 名前, カテゴリ, 開け方, 強さのずれ（階）, レアリティのずれ（層）, 本坑の敵の層（浅い層1〜3に使う）, 色, 一言, 層の名前3つ, 層主（新しい敵）, 専用お土産
@@ -55,6 +55,13 @@ DG = [
                  intro=['おみくじを引きなさい', '本日の運勢、Tier8'], defeat=['大吉', 'お守りを持って帰りなさい']),
        sv=dict(id='sv_dg_urayama', name='おみくじ', sell=80, text='「論破：吉」')),
 ]
+# 極神札を拾った宿にだけ開く。極神札を叩き潰すための穴（第4弾）。敵は B21 相当から。極神札が出やすい
+UNEI = dict(id='unei', name='運営の地下', cats=['ロボ', 'スレ', 'ター'], unlock={'god': True}, power=20, rar=5, godLuck=4, base=[5, 5, 5],
+            bg='#1a0a0e', ink='#f4dede', line='「修正予定」と書かれた扉が、どこまでも続いている。',
+            layers=['問い合わせ窓口', 'デバッグ室', '修正パッチの源泉'],
+            boss=dict(id='en_dg_unei', name='運営', custom='仕掛け', acts=['攻め', '全体攻め', '攻め'], line='その札、仕様の範囲外ですね',
+                      intro=['その札、仕様の範囲外ですね', '次回のアップデートで修正します'], defeat=['……仕様ということにします', '修正は見送りです']),
+            sv=dict(id='sv_dg_unei', name='修正パッチのかけら', sell=500, text='貼ると、少しだけ弱くなる。'))
 YANE = dict(id='yaneura', name='床上', cats=[], unlock={'clearAll': True}, power=18, rar=4, prefix='F',
             bg='#2a1a10', ink='#f6e8c6', line='屋根裏へ、上っていく。番付は最初から逆さだ。',
             layers=['天井裏', '梁の上', '棟木の先'],
@@ -79,7 +86,7 @@ def bottom_doc(dg):
 def main():
     dungeons, enemies, souv, flavor = [], [], [], {}
     keys = []
-    for i, dg in enumerate(DG + [YANE]):
+    for i, dg in enumerate(DG + [YANE, UNEI]):
         for k in range(3):
             base = dg.get('base', [5, 5, 5])[k] if 'base' in dg else 5
             doc = layer_doc(dg, k, dg['layers'][k], base, k == 2)
@@ -95,7 +102,7 @@ def main():
         if 'key' in dg['unlock']:
             keys.append((dg, dg['unlock']['key']))
         dungeons.append(dict(id=dg['id'], name=dg['name'], cats=dg['cats'], unlock=dg['unlock'], power=dg['power'], rarityAdd=dg['rar'],
-                             prefix=dg.get('prefix', 'B'), line=dg['line'], color=dg['bg'], **({'rules': ['番付を反転']} if dg['id'] == 'yaneura' else {})))
+                             prefix=dg.get('prefix', 'B'), line=dg['line'], color=dg['bg'], **({'rules': ['番付を反転']} if dg['id'] == 'yaneura' else {}), **({'godLuck': dg['godLuck']} if dg.get('godLuck') else {})))
     # 鍵：本坑の決まった層で、まれに出る
     key_layers = {'sv_key_yatai': [1, 2], 'sv_key_yu': [2, 3], 'sv_key_koujou': [3, 4], 'sv_key_urayama': [4, 5]}
     key_names = {'sv_key_yatai': '屋台の暖簾の切れ端', 'sv_key_yu': '湯けむり坑の下足札', 'sv_key_koujou': '廃工場の入館証', 'sv_key_urayama': '裏山の鳥居の鍵'}

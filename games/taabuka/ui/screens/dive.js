@@ -3,6 +3,7 @@
 
 import { grows, growShort } from '../labels.js';
 import { applyTheme } from '../theme.js';
+import { diveGraph } from '../graph.js';
 import { thingEl as sharedThing, pickThing, defOf, tileEl, thingTip } from '../things.js';
 import { h, tip, toast, pick, sheet, holdButton, esc, showInfo } from '../dom.js';
 import { GRADE_COLOR, catGlyph, catColor, tierLabel, kwLines, bindText, rarOfCard, floorName } from '../labels.js';
@@ -10,11 +11,11 @@ import { askItem, ownedName } from '../items.js';
 import {
   openDoors, isHidden, enterDoor, answerChase, fleeCost, chaseInfo, takeReward, rewardDests, closeReward, leaveRoom, buy,
   bathOptions, useBath, eventChoices, chooseEvent, exitCosts, useExit, landingInfo, descend, goBack,
-  moveThing, dropThing, useDiveItem, canUseOutside, pouchWeight, pouchValue, nameOf, sellValue, layerAt,
+  moveThing, dropThing, useDiveItem, canUseOutside, pouchWeight, pouchValue, nameOf, sellValue, layerAt, greedMul, pityInfo, pushReward,
 } from '../../engine/dive.js';
 import { num as format } from '../num.js';
 import { SE, footsteps } from '../audio/audio.js';
-import { shakeChest, godDescent } from '../fx/shows.js';
+import { shakeChest, godDescent, kyokushinDrop } from '../fx/shows.js';
 import { shards } from '../fx/particles.js';
 
 const presenceStage = (p) => (p >= 12 ? 3 : p >= 8 ? 2 : p >= 4 ? 1 : 0);
@@ -66,7 +67,9 @@ export function diveScreen(o) {
       X.chest = chest; X.cover = cover;
     } }] : []).concat(isChest ? Array.from({ length: top + 1 }, (_, i) => ({ ms: 380, run: () => { SE.chest(); X.chest?.animate([{ transform: 'rotate(0)' }, { transform: `rotate(${i % 2 ? 9 : -9}deg) translateY(-${3 + i * 2}px)` }, { transform: 'rotate(0)' }], { duration: q.dur(260) }); } }))
       .concat([{ ms: 300, run: () => { SE.open(); if (X.chest) shards(X.chest.getBoundingClientRect(), '#c89a5a', 12); X.cover?.remove(); } }]) : [])
-      .concat(god ? [{ ms: 2200, run: () => godDescent(X, `${rarOfCard(base.balance, god, content.cards[god.id])}　${content.cards[god.id].name}`) }] : []));
+      .concat(god ? [rarOfCard(base.balance, god, content.cards[god.id]) === '極神'
+        ? { ms: 5600, run: () => kyokushinDrop(X, content.cards[god.id]) }
+        : { ms: 2200, run: () => godDescent(X, `${rarOfCard(base.balance, god, content.cards[god.id])}　${content.cards[god.id].name}`) }] : []));
     root.querySelector('.chestcover')?.remove();
   }
 
@@ -88,7 +91,21 @@ export function diveScreen(o) {
     const bossId = L?.mix ? bossHere : D.bosses[L?.id];
     const nm = L?.noName ? '' : (L?.name ?? '');
     tip(fl, () => `<b>${esc(nm || floorName(content, D.dungeon, D.floor))}</b><br>${esc(L?.line ?? '')}${bossId ? `<br><span class="q">${content.enemies[bossId]?.kind === '底の主' ? '底の主' : '層主'}：${esc(content.enemies[bossId]?.name)}</span><br><span class="q">縛り：${esc(bindText({ content }, bossId))}</span>` : ''}${L?.mix ? `<br><span class="q">${L.bossEvery}階ごとに、どこかの層主が待つ</span>` : ''}`);
-    return h('header.top', {}, [h('div.st', {}, [fl, h('span.ln', { text: nm }), hp, zn])]);
+    return h('header.top', {}, [h('div.st', {}, [fl, h('span.ln', { text: nm }), hp, zn]), gambleBar()]);
+  }
+
+  /** 博打の帯：欲張り倍率・天井・確変 */
+  function gambleBar() {
+    const g = greedMul(base, D);
+    const P = pityInfo(base, D);
+    const kids = [
+      h(`span.gb.greed${g >= 10 ? '.hot' : ''}`, {}, ['欲張り ', h('b', { text: `×${g >= 100 ? format(Math.round(g)) : g.toFixed(g >= 10 ? 0 : 1)}` })]),
+      h('span.gb.pity', {}, ['天井 ', h('b', { text: P.mythic }), P.godOn ? ' / 極神 ' : '', P.godOn ? h('b.godp', { text: P.god }) : null]),
+      D.kakuhen ? h('span.gb.kakuhen', { text: '確変中' }) : null,
+    ];
+    const el = h('div.gbar', {}, kids);
+    tip(el, () => `<b>欲張り ×${g.toFixed(2)}</b>：脱出せずに下りた階1つごとに×1.2。脱出すると宿銭に掛かる。未帰還なら全部失う<br><b>天井</b>：ミシックが出ないまま、あと${P.mythic}枚でミシック確定${P.godOn ? `<br><b>極神天井</b>：あと${P.god}枚で極神札確定` : ''}${D.kakuhen ? '<br><b>確変中</b>：出しが時々×77。戦闘が終わるたびに転落することがある' : ''}`);
+    return el;
   }
 
   function renderPresence() {
@@ -216,9 +233,43 @@ export function diveScreen(o) {
       flLine('reward'),
       R.overkill ? h('p.ok', { text: R.overkill }) : null,
       R.zeni ? h('p', { text: `宿銭 ＋${R.zeni}` }) : null,
+      R.dice ? h(`p.dice${R.dice.win ? '.win' : '.lose'}`, { text: `${'⚀⚁⚂⚃⚄⚅'[R.dice.a - 1]}${'⚀⚁⚂⚃⚄⚅'[R.dice.b - 1]}　${(R.dice.a + R.dice.b) % 2 ? '半' : '丁'}！　${R.dice.win ? `当たり（倍プッシュ${R.dice.n}回目）` : '外れ。報酬は没収'}` }) : null,
+      pushRow(R),
       ...groups,
       h('div.row', {}, [h('button.btn.main', { type: 'button', onclick: () => redo(() => closeReward(base, D)) }, ['進む'])]),
     ]);
+  }
+
+  /** 倍プッシュ：まだ何も受け取っていない報酬を丁半に賭ける */
+  function pushRow(R) {
+    if (!R.groups.length || R.groups.some((g) => g.taken.length) || (!R.zeni && !R.groups.some((g) => g.type === 'card'))) return null;
+    const bet = (call) => async () => {
+      const res = (() => { try { return pushReward(base, D, call); } catch (e) { if (e.userError) { toast(e.message); return null; } throw e; } })();
+      if (!res) return;
+      o.onChange?.(D);
+      await diceShow(res);
+      render();
+    };
+    return h('div.pushrow', {}, [
+      h('span.pl', { text: '倍プッシュ' }),
+      h('button.btn.cho', { type: 'button', onclick: bet('丁') }, ['丁（偶数）']),
+      h('button.btn.han', { type: 'button', onclick: bet('半') }, ['半（奇数）']),
+    ]);
+  }
+  /** 女将の壺振り（襖の向こうでコロコロ） */
+  async function diceShow(d) {
+    const ov = h('div.diceov', {}, [h('div.tsubo', { text: '壺' }), h('div.dd', { text: '' }), h('div.dres', { text: '' })]);
+    app.append(ov);
+    const F = '⚀⚁⚂⚃⚄⚅';
+    const fast = (window.__taabukaSpeed ?? 1) > 1;
+    for (let i = 0; i < (fast ? 4 : 12); i++) { ov.querySelector('.dd').textContent = F[(i * 7) % 6] + F[(i * 5 + 2) % 6]; try { SE.score(i % 6); } catch { /* 音なし */ } await new Promise((r) => setTimeout(r, fast ? 50 : 90)); }
+    ov.querySelector('.tsubo').classList.add('up');
+    ov.querySelector('.dd').textContent = F[d.a - 1] + F[d.b - 1];
+    ov.querySelector('.dres').textContent = `${(d.a + d.b) % 2 ? '半' : '丁'}！　${d.win ? '当たり！ 宿銭×2・札が全部1段上' : '外れ…'}`;
+    ov.classList.add(d.win ? 'win' : 'lose');
+    try { if (d.win) SE.god(); else SE.hit(); } catch { /* 音なし */ }
+    await new Promise((r) => setTimeout(r, fast ? 700 : 1500));
+    ov.remove();
   }
 
   function chooseDest(x, done, note) {
@@ -370,7 +421,8 @@ export function diveScreen(o) {
       h('h2.big', { text: ok ? '脱出' : '未帰還' }),
       h('p', { text: ok ? `${via}帰った。${floorName(content, D.dungeon, r.floor)}まで。` : `${floorName(content, D.dungeon, r.floor)}で倒れた。` }),
       h('p.q', { text: `部屋 ${r.rooms}・戦闘 ${r.battles}・最大論破値 ${format(r.maxV)}` }),
-      ok ? h('p', { text: `宿銭 ${r.zeni}${r.relicCash ? `＋置物の換金 ${r.relicCash}` : ''}` }) : h('p', { text: `失ったもの：総額 ${r.lostValue}` }),
+      diveGraph(r.floors),
+      ok ? h('p', {}, [`宿銭 ${r.baseZeni ?? r.zeni}`, (r.greedMul || 1) > 1.001 ? h('b.greedx', { text: ` × 欲張り${(r.greedMul).toFixed(r.greedMul >= 10 ? 0 : 2)} ＝ ${r.zeni}` }) : '', r.relicCash ? `＋置物の換金 ${r.relicCash}` : '']) : h('p', { text: `失ったもの：総額 ${r.lostValue}${(r.greedMul || 1) > 1.001 ? `（欲張り×${r.greedMul.toFixed(1)}も消えた）` : ''}` }),
       h('div.keptlist', {}, [h('h3', { text: ok ? '持ち帰ったもの' : 'お守り袋に残ったもの' }),
         h('ul', {}, r.kept.filter((x) => x.type !== 'card').slice(0, 20).map((x) => h('li', { text: `${x.name}（${x.sell}）` }))),
         ok ? h('p.q', { text: `札 ${r.kept.filter((x) => x.type === 'card').length}枚` }) : null]),

@@ -1,0 +1,23 @@
+id: dg_unei_2
+dungeon: unei
+name: デバッグ室
+floors: [4, 6]
+line: 運営の地下・デバッグ室
+palette: {bg: '#f0e6e6', ink: '#2a2520'}
+doors: {戦い: 44, 精鋭: 15, 宝: 11, 商い: 10, 湯: 9, 謎: 10}
+groups:
+- [en_f_unei_2a]
+- [en_f_unei_2b]
+- [en_f_unei_2c]
+- [en_f_unei_2d]
+- [en_f_unei_2a, en_f_unei_2b]
+- [en_f_unei_2c, en_f_unei_2d]
+- [en_f_unei_2a, en_f_unei_2c]
+- [en_f_unei_2b, en_f_unei_2d, en_f_unei_2a]
+elites: [en_f_unei_2e, en_kamige]
+bosses: [en_b_unei_debug]
+warden: en_kaerimichi
+stalker: en_shisen
+quirk:
+  name: Tier8の罠
+  params: {確率: 0.25}

@@ -5,6 +5,7 @@
 // 状態 B はJSONにできる（大きな数は Big.revive で戻す）。関数や差し込みは env が持ち、
 // 読み直したときは openBattle で作り直す。
 
+import { attachGod } from './god.js';
 import { Big, ZERO } from './big.js';
 import { Rng } from './rng.js';
 import { applyEpithet } from './epithet.js';
@@ -64,7 +65,7 @@ export function standardAt(balance, floor) {
   }
   const b = balance.curve.beyond;
   const extra = floor - last;
-  return { claim: Big.from(fl[last].claim).mul(powBig(b.claimMul, extra)), atk: fl[last].atk + b.atkAdd * extra };
+  return { claim: Big.from(fl[last].claim).mul(powBig(b.claimMul, extra)), atk: Math.min(b.atkMax ?? Infinity, fl[last].atk + b.atkAdd * extra) };
 }
 
 /** 気配による主張の補正（高い段だけ効く） */
@@ -189,7 +190,7 @@ export function makeBattleCard(owned, def) {
   return {
     uid: owned.uid, id: owned.id, name: def.name ?? owned.id,
     cat: (def.cat || []).slice(), tier: def.tier != null ? String(def.tier) : null, grade: def.grade ?? null, rar: owned.rar ?? null, ins: (owned.ins || []).slice(),
-    enh: owned.enh ?? null, ed: owned.ed ?? null, seal: owned.seal ?? null,
+    enh: owned.enh ?? null, ed: owned.ed ?? null, seal: owned.seal ?? null, ...(owned.kata?.length ? { kata: owned.kata.slice() } : {}),
     origin: owned.origin ?? 'orig', grow: owned.grow ?? 0, plusS: owned.mod?.plusS ?? 0, faceDown: false, vars: {},
     ...(def.props?.unbreakable ? { unbreakable: true } : {}),
     ...(owned.mod?.name ? { name: owned.mod.name } : {}),
@@ -361,6 +362,7 @@ export function openBattle(base, B) {
   for (const c of [...B.inPlay, ...B.draw, ...B.hand, ...B.discard, ...B.exhaust, ...Object.values(B.zones || {}).flat()]) attachCard(env, c);
   for (const e of B.enemies) if (!e.dead) attachEnemy(env, e);
   for (const r of B.rules) attachRule(env, r);
+  attachGod(env, API);
   return env;
 }
 
@@ -611,6 +613,32 @@ export function play(B, env, indices, target, opt = {}) {
   cards.forEach((c, k) => { c.handPos = idx[k]; c.handLen = handLen; });
   B.hand = B.hand.filter((_, i) => !idx.includes(i));
   return playCards(B, env, cards, ti, opt);
+}
+
+/**
+ * 全ツッパ：手札を全部1回で出す（戦闘に1回）。採点札1枚ごとに×allIn.per。
+ * 倒し切れば報酬の宿銭×2・札1枚追加（dive.js）。倒し切れなければ、このターンの出しと流しが0
+ */
+export function allIn(B, env, target, opt = {}) {
+  check(!B.result, '戦闘は終わっている');
+  check(!B.allInUsed, '全ツッパは戦闘に1回');
+  check(B.playsLeft > 0, '出しが残っていない');
+  check(B.hand.length > 0, '手札が無い');
+  const ti = aliveIndex(B, target);
+  check(ti >= 0, '狙える敵がいない');
+  B.allInUsed = true;
+  B.allInNow = true;
+  env.hooks.beginChain();
+  const cards = B.hand.slice();
+  const handLen = cards.length;
+  cards.forEach((c, k) => { c.handPos = k; c.handLen = handLen; });
+  B.hand = [];
+  log(B, { t: 'allin', n: cards.length });
+  let r;
+  try { r = playCards(B, env, cards, ti, opt); } finally { B.allInNow = false; }
+  if (B.result === 'win') B.allInWin = true;
+  else if (!B.result) { B.playsLeft = 0; B.discardsLeft = 0; log(B, { t: 'note', what: '全ツッパ、届かず。このターンはもう出せない' }); }
+  return r;
 }
 
 /**
@@ -1017,5 +1045,5 @@ export function choicesFor(env, cards) {
 
 Object.assign(API, {
   log, newUid, addMod, addRule, shiftBanzuke, setBanzuke, drawCards, gainItem, spawnCard, removeCard, killEnemy,
-  hitPlayer, makeEnemy, attachEnemy, makeBattleCard, refuse, findOwner, topCategory, mostCategory, depthMods, playCards, aliveIndex, cardStrength, cardView, attachCard, emitFor,
+  Big, hitPlayer, makeEnemy, attachEnemy, makeBattleCard, refuse, findOwner, topCategory, mostCategory, depthMods, playCards, aliveIndex, cardStrength, cardView, attachCard, emitFor,
 });

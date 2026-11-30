@@ -32,6 +32,9 @@ export function scaleBy(balance, r, n, mode = 'add') {
   return n * d.mul;
 }
 
+/** 拾ったり合わせたりで届く一番上（極神は極神枠だけ） */
+export function maxRolled(balance) { const i = balance.rarity.order.indexOf('ミシック'); return i < 0 ? balance.rarity.order.length - 1 : i; }
+
 /** 層ごとの重み（深度で上のレアリティを重く） */
 export function rarityWeights(balance, layerNo, depth = 0) {
   const R = balance.rarity;
@@ -46,7 +49,7 @@ export function rollRarity(balance, rng, layerNo, depth = 0, o = {}) {
   const w = rarityWeights(balance, layerNo, depth);
   const min = o.min ? rarIndex(balance, o.min) : 0;
   let r = rng.weighted(R.order.map((x, i) => [x, i < min ? 0 : w[x] || 0])) ?? R.order[min];
-  if (o.up) r = R.order[Math.min(R.order.length - 1, rarIndex(balance, r) + o.up)];
+  if (o.up) r = R.order[Math.min(maxRolled(balance), rarIndex(balance, r) + o.up)];
   return r;
 }
 

@@ -7,10 +7,11 @@
 // 部屋の番号：列r・左からc番目＝r×10＋c、寄り道＝50＋列、層主＝90、帰路の番人＝91、
 //             非常口＝60＋列、追跡者＝割り込まれた部屋＋100
 
+import { godChance } from './god.js';
 import { withEpithets } from './epithet.js';
 import { Big, ZERO } from './big.js';
 import { Rng } from './rng.js';
-import { rollRarity, rollAffixes, rarIndex, floorRarity, rarOf } from './rarity.js';
+import { rollRarity, rollAffixes, rarIndex, floorRarity, rarOf, maxRolled } from './rarity.js';
 import { createBattle, openBattle, depthMods, makeEnemy, useItem as battleUseItem, saveBattle, loadBattle } from './battle.js';
 import { makeE, testCond, runDo } from './vocab/effect.js';
 
@@ -96,7 +97,7 @@ export function createDive(base, o) {
     pouch: [], charm: (o.charm || []).map((x) => ({ ...x })),
     carry: { pouch: o.carry?.pouch ?? E.carry.pouch, charm: Math.min(dm.charmSlotsMax ?? Infinity, Math.max(0, (o.carry?.charm ?? E.carry.charm) + (dm.charmSlots || 0))), ...(o.carry?.maxPlay ? { maxPlay: o.carry.maxPlay } : {}) },
     sudomari: !!o.sudomari, battleState: null,
-    zeni: 0, banzuke, handLevels: {}, guestState: { ...(g.state || {}), ...(o.guestState || {}) }, presence: 0, rules: [],
+    zeni: 0, pity: { ...(o.pity || {}) }, greed: 0, godLuck: o.dungeon && content.dungeons?.[o.dungeon]?.godLuck ? content.dungeons[o.dungeon].godLuck : 1, banzuke, handLevels: {}, guestState: { ...(g.state || {}), ...(o.guestState || {}) }, presence: 0, rules: [],
     bosses: {}, map: null, row: 0, floorBanzuke: { ...banzuke },
     phase: 'map', here: null, battle: null, chase: null, reward: null, shop: null, bath: null, event: null, exit: null, landing: null,
     events: [], seenEv: [...(o.seenEvents || [])], flags: { used: {}, godRolled: false, ev: {} }, result: null,
@@ -146,7 +147,9 @@ const parseRule = (r) => (typeof r === 'string' ? { name: r, params: {} } : (() 
 /** 底の呪いを1つ足す（重ねられないものは1回まで）。週替わり挑戦の始めにも使う */
 export function addCurse(base, D, L, floor, salt = 'curse') {
   const have = new Set((D.curses || []).map((c) => c.id));
-  const cand = L.curses.filter((c) => c.stack || !have.has(c.id));
+  // 重ねられる呪いも stackMax（ふつう3）回まで。100階まで潜っても手札が尽きないように
+  const count = (id) => (D.curses || []).filter((x) => x.id === id).length;
+  const cand = L.curses.filter((c) => (c.stack ? count(c.id) < (c.stackMax ?? 3) : !have.has(c.id)));
   if (!cand.length) return null;
   const c = Rng.child(D.seed, salt, floor).pick(cand);
   (D.curses ||= []).push({ id: c.id, name: c.name, text: c.text, floor });
@@ -323,10 +326,32 @@ function rollCard(base, D, rng, floor, o = {}) {
       return { id, origin: 'orig', rar: floorRarity(balance, def) };
     }
   }
+  // 極神枠（B16 から。ほかの出方は変えない）
+  const gods = content.godIds || [];
+  if (gods.length && !o.noGod) {
+    D.godN = (D.godN || 0) + 1;
+    const gr = Rng.child(D.seed, 'god', D.godN);
+    const PT = econ(base).pity || {};
+    const gOn = floor >= (base.balance.economy.god?.from ?? 16);
+    if (gOn) D.pity = { ...(D.pity || {}), g: (D.pity?.g || 0) + 1 };
+    if (gOn && (gr.chance(godChance(base, D, floor)) || (PT.god && D.pity.g >= PT.god))) {
+      D.pity.g = 0;
+      (D.stats.jackpots ||= []).push({ floor, what: 'god' });
+      const id = gr.pick(gods);
+      return { id, origin: 'orig', rar: balance.rarity.order.at(-1) };
+    }
+  }
   const L = layerAt(content, floor, D.dungeon);
   const no = L ? layerNo(content, L) + (content.dungeons?.[D.dungeon]?.rarityAdd ?? 0) : 99;
   const minR = o.minGrade ? balance.rarity.gradeFloor[o.minGrade] : o.minRar;
   let r = o.rar ?? rollRarity(balance, rng, no, D.depth || 0, { min: minR, up: o.gradeUp || 0 });
+  // 天井：ミシックが出ないまま pity.mythic 枚で、次はミシック確定
+  const PTm = econ(base).pity?.mythic;
+  if (PTm && !o.rar) {
+    D.pity = { ...(D.pity || {}), m: (D.pity?.m || 0) + 1 };
+    if (D.pity.m >= PTm) r = 'ミシック';
+    if (r === 'ミシック') { D.pity.m = 0; (D.stats.jackpots ||= []).push({ floor, what: 'mythic' }); }
+  }
   if (o.maxRar && rarIndex(balance, r) > rarIndex(balance, o.maxRar)) r = o.maxRar;
   const id = pickOfRarity(base, D, rng, r, floor);
   if (!id) return null;
@@ -687,6 +712,22 @@ function copyBack(base, D, B) {
     }
   }
   if (B.stats?.maxV && B.stats.maxV.gt(D.stats.maxV)) D.stats.maxV = B.stats.maxV;
+  // 階ごとの記録（リザルトのグラフ）：その階の最大の一撃と、一番重かった敵の主張（戦闘開始時の合計）
+  if (!B.shell) {
+    const fl = (D.stats.floors ||= {});
+    const f = (fl[D.floor] ||= { v: 0, c: 0 });
+    const lv = (x) => { const b = Big.from(x ?? 0); return b.isZero() || b.isNeg() ? 0 : b.log10(); };
+    f.v = Math.max(f.v, lv(B.stats?.maxV));
+    f.c = Math.max(f.c, lv(B.initialClaim));
+    if (B.godUsed?.length) f.god = [...new Set([...(f.god || []), ...B.godUsed])];
+  }
+  // 極神「卒業」：デッキの札が全部レアリティ1段上がる（ミシックまで）
+  if (D.god?.rarUp) {
+    const ord = base.balance.rarity.order;
+    for (const c of D.deck) { const def = base.content.cards[c.id]; if (def?.god) continue; const i = Math.max(0, ord.indexOf(c.rar ?? floorRarity(base.balance, def))); c.rar = ord[Math.min(ord.indexOf('ミシック'), i + D.god.rarUp)]; }
+    log(D, { t: 'note', what: `デッキが卒業した（レアリティ+${D.god.rarUp}）` });
+    D.god.rarUp = 0;
+  }
   if (!B.shell) for (const [k, n] of Object.entries(B.stats?.hands || {})) D.stats.hands[k] = (D.stats.hands[k] || 0) + n;
 }
 
@@ -713,7 +754,9 @@ export function finishBattle(base, D, B) {
   // 報酬
   const R = econ(base).battleRewards[bt.kind];
   const k = (1 + base.balance.depth.zeniPerDepth * D.depth) * (B.rewardRate ?? 1);
-  const zeni = Math.round((R.zeni.base + R.zeni.perFloor * D.floor) * k);
+  const ZG = econ(base).zeniGrowth;
+  const grow = ZG ? Math.min(ZG.cap ?? 1e12, ZG.low ** (Math.min(D.floor, 16) - 1) * ZG.high ** Math.max(0, D.floor - 16)) : 1;
+  const zeni = Math.round((R.zeni.base + R.zeni.perFloor * D.floor) * k * grow * (B.allInWin ? 2 : 1));
   const door = bt.chase ? { kind: '追跡者', room: bt.room } : D.here;
   const loot = bt.chase ? baseLoot(base, D, D.floor, { kind: '追跡者', room: bt.room }) : baseLoot(base, D, D.floor, door);
   if ((B.rewardRate ?? 1) < 1) loot.cards = loot.cards.slice(0, Math.max(0, Math.round(loot.cards.length * B.rewardRate)));
@@ -721,15 +764,64 @@ export function finishBattle(base, D, B) {
   const ok = B.overkill?.rewards;
   if (ok && loot.cards.length) {
     const rng = Rng.child(D.seed, 'reward', D.floor, bt.room, 'overkill');
-    if (ok.gradeUp) loot.cards = loot.cards.map((c) => rollCard(base, D, rng, D.floor, { rar: base.balance.rarity.order[Math.min(base.balance.rarity.order.length - 1, rarIndex(base.balance, c.rar) + ok.gradeUp)] }) || c);
+    if (ok.gradeUp) loot.cards = loot.cards.map((c) => rollCard(base, D, rng, D.floor, { rar: base.balance.rarity.order[Math.min(maxRolled(base.balance), rarIndex(base.balance, c.rar) + ok.gradeUp)] }) || c);
     for (let i = 0; i < (ok.extraCards || 0); i++) { const c = rollCard(base, D, rng, D.floor, { minGrade: R.minGrade }); if (c) loot.cards.push(c); }
     if (ok.godChance && !D.flags.godRolled) {
       D.flags.godRolled = true;
       if (rng.chance(ok.godChance)) { const c = rollCard(base, D, rng, D.floor, { rar: 'ユニーク' }); if (c) loot.cards.push(c); }
     }
   }
+  if (B.allInWin) { const c = rollCard(base, D, Rng.child(D.seed, 'reward', D.floor, bt.room, 'allin'), D.floor, { minGrade: R.minGrade, gradeUp: 1 }); if (c) loot.cards.push(c); }
+  // 確変の転落（戦闘が終わるたび）
+  if (D.kakuhen) {
+    const KH = econ(base).kakuhen;
+    const rr = Rng.child(D.seed, 'kakuhen', D.floor, bt.room, 'drop');
+    if (rr.chance(KH.drop + KH.perCurse * (D.curses?.length || 0))) { D.kakuhen = false; log(D, { t: 'note', what: '確変が終わった（転落）' }); D.msg = '確変、転落…'; }
+  }
   makeReward(base, D, { kind: bt.kind, room: bt.room, zeni, loot, overkill: B.overkill?.level ?? null, chase: !!bt.chase });
   return D;
+}
+
+/** 欲張り倍率（脱出せずに下りた階の数で、持ち帰る宿銭に掛かる） */
+export function greedMul(base, D) {
+  const G = econ(base).greed;
+  return G ? Math.min(G.max ?? 1e9, G.per ** (D.greed || 0)) : 1;
+}
+
+/** 天井までの残り */
+export function pityInfo(base, D) {
+  const P = econ(base).pity || {};
+  return { mythic: Math.max(0, (P.mythic ?? 0) - (D.pity?.m || 0)), god: Math.max(0, (P.god ?? 0) - (D.pity?.g || 0)), godOn: D.floor >= (base.balance.economy.god?.from ?? 16) };
+}
+
+/** 倍プッシュ（報酬で丁半）。call＝'丁'（偶数）か'半'（奇数）。まだ何も受け取っていない報酬だけ */
+export function pushReward(base, D, call) {
+  check(D.phase === 'reward' && D.reward, 'いまは報酬ではない');
+  const R = D.reward;
+  check(R.groups.every((g) => !g.taken.length), '受け取った後は賭けられない');
+  check(['丁', '半'].includes(call), '丁か半か');
+  D.pushN = (D.pushN || 0) + 1;
+  const rng = Rng.child(D.seed, 'push', D.floor, R.room, D.pushN);
+  const a = rng.int(1, 6); const b = rng.int(1, 6);
+  const even = (a + b) % 2 === 0;
+  const win = (call === '丁') === even;
+  R.dice = { a, b, call, win, n: (R.dice?.n || 0) + 1 };
+  if (win) {
+    D.zeni += R.zeni; R.zeni *= 2;
+    for (const g of R.groups) if (g.type === 'card') {
+      g.options = g.options.map((x) => {
+        if (x.rar === '極神') return x;
+        const up = base.balance.rarity.order[Math.min(maxRolled(base.balance), rarIndex(base.balance, x.rar) + 1)];
+        return { ...x, rar: up };
+      });
+    }
+    log(D, { t: 'push', win: true, dice: [a, b], call });
+  } else {
+    D.zeni = Math.max(0, D.zeni - R.zeni); R.zeni = 0;
+    R.groups = [];
+    log(D, { t: 'push', win: false, dice: [a, b], call });
+  }
+  return R.dice;
 }
 
 /** 追跡者の後は、割り込まれた部屋へ */
@@ -1117,6 +1209,7 @@ export function descend(base, D) {
     if (gw?.増える === '下りた階') r.grow = (r.grow || 0) + gw.量;
   }
   D.landing = null;
+  D.greed = (D.greed || 0) + 1;
   enterFloor(base, D, D.floor + 1);
   return D;
 }
@@ -1199,17 +1292,19 @@ function diveSignal(base, D, signal) {
 function endDive(base, D, outcome, via) {
   if (D.result) return D;
   if (outcome === 'escaped') diveSignal(base, D, '脱出時');
+  const saved = outcome === 'escaped' ? [] : [...D.deck.filter((c) => c.kata?.length).map((c) => ({ ...c, type: 'card' })), ...(D.god?.keepPouch ? D.pouch : [])];
   const kept = outcome === 'escaped'
     ? [...D.deck.map((c) => ({ ...c, type: 'card' })), ...D.seats.map((r) => ({ ...r, type: 'regular' })), ...D.relics.map((r) => ({ ...r, type: 'relic' })),
       ...D.items.map((i) => ({ ...i, type: 'item' })), ...D.pouch, ...D.charm]
-    : D.charm.slice();
-  const lost = outcome === 'escaped' ? [] : [...D.pouch, ...D.deck.map((c) => ({ ...c, type: 'card' }))];
+    : [...D.charm.slice(), ...saved];
+  // 未帰還：型の付いた札は宿に戻る（型は稽古場に残る）。三途の川で釣りなら懐も戻る
+  const lost = outcome === 'escaped' ? [] : [...(D.god?.keepPouch ? [] : D.pouch), ...D.deck.filter((c) => !c.kata?.length).map((c) => ({ ...c, type: 'card' }))];
   const relicCash = outcome === 'escaped' ? D.relics.filter((r) => !r.guest).reduce((s, r) => s + (econ(base).relicCash[base.content.relics?.[r.id]?.grade] ?? 0), 0) : 0;
   D.result = {
-    outcome, via, floor: D.floor, deepest: D.stats.deepest, zeni: outcome === 'escaped' ? D.zeni : 0, relicCash,
+    outcome, via, floor: D.floor, deepest: D.stats.deepest, zeni: outcome === 'escaped' ? Math.round(D.zeni * greedMul(base, D)) : 0, greedMul: greedMul(base, D), baseZeni: D.zeni, relicCash,
     kept: kept.map((x) => ({ type: x.type, id: x.id, name: nameOf(base, x), sell: sellValue(base, x) })),
     lostValue: lost.reduce((s, x) => s + sellValue(base, x), 0) + (outcome === 'escaped' ? 0 : D.zeni),
-    maxV: D.stats.maxV, battles: D.stats.battles, rooms: D.stats.rooms,
+    maxV: D.stats.maxV, battles: D.stats.battles, rooms: D.stats.rooms, floors: D.stats.floors || {}, greed: D.greed ?? null,
   };
   D.phase = 'end';
   D.battle = null;

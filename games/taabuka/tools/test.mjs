@@ -332,7 +332,8 @@ group('battle.js：敵の行動と手番');
   // 標準値
   eq(standardAt(balance, 1).claim.toNumber(), balance.curve.floors[1].claim, `標準の主張 B1＝${balance.curve.floors[1].claim}（curve.yaml の値）`);
   eq(standardAt(balance, 18).claim.toNumber(), balance.curve.floors[16].claim * 9, 'B17以降は前の階×3');
-  eq(standardAt(balance, 18).atk, balance.curve.floors[16].atk + 8, 'B17以降の攻撃は前の階＋4');
+  eq(standardAt(balance, 18).atk, Math.min(balance.curve.beyond.atkMax, balance.curve.floors[16].atk + 2 * balance.curve.beyond.atkAdd), 'B17以降の攻撃は前の階＋atkAdd（atkMax で頭打ち）');
+  eq(standardAt(balance, 100).atk, balance.curve.beyond.atkMax, '攻撃は深くても atkMax まで（100階を目指せる）');
   const grp = createBattle({ balance, content: fixtureContent() }, { seed: 's', floor: 1, hp: 70, deck: [], enemies: ['en_copipe', 'en_copipe'] });
   eq(grp.enemies.reduce((s, e) => s + e.claim.toNumber(), 0), balance.curve.floors[1].claim, '複数体の通常戦は主張の合計が標準値');
 }
@@ -1209,10 +1210,10 @@ group('段階7：先行版の中身');
   eq(Object.keys(C.guests).map((g) => bySet('cards', g).length).join('/'), Object.keys(C.guests).map(() => 25).join('/'), '宿泊客8人の専用札が各25枚');
   eq(bySet('cards', 'ryukogo').length, 30, '流行語30枚');
   eq(C.sets.ryukogo.unlock.boss, 'layer4', '流行語は第四層主を倒すと解放（本編）');
-  eq(Object.keys(C.enemies).length, 230, '敵230体（通常30・精鋭14・層主10・底の主・追跡者3・番人3・ゴースト・木人・師範＋穴の専用120＋主46）');
+  eq(Object.keys(C.enemies).length, 253, '敵253体（通常30・精鋭14・層主10・底の主・追跡者3・番人3・ゴースト・木人・師範＋穴の専用135＋主54＋運営の地下の主1…）');
   const items = Object.values(C.items);
   eq(`${items.filter((d) => d.kind === '議題').length}/${items.filter((d) => d.kind === '番付札').length}/${items.filter((d) => d.kind === '品').length}`, '13/12/20', 'お品書き：議題13・番付札12（欠番送りを含む）・品15＋暖簾の外側の小瓶5');
-  eq(Object.keys(C.souvenirs).length, 28, 'お土産28種（本編で3種追加・底の石・穴の専用8・鍵4）');
+  eq(Object.keys(C.souvenirs).length, 29, 'お土産29種（本編で3種追加・底の石・穴の専用9・鍵4）');
   // 常連客と置物を1人ずつ席・棚に置いて戦闘を2ターン：例外が出ない
   const bad = [];
   for (const d of [...Object.values(C.regulars), ...Object.values(C.relics)]) {
@@ -1689,6 +1690,25 @@ group('engine/ に札や敵の個別の処理がない');
   eq(hits.join(' / '), '', '札・宿泊客・敵・目玉ルールの名前が engine/ のコードにない');
   const battleSrc = await readFile(path.join(ROOT, 'engine/battle.js'), 'utf8');
   ok(!battleSrc.includes('ENEMY_ACTS') && createVocab().names('act').length === 9, '敵の行動の語彙は battle.js から vocab/ に移った');
+}
+
+// ───── 極神札・博打（第2〜4弾） ─────
+{
+  const { loadContent: lc, nodeIO: nio } = await import('../engine/content.js');
+  const { content: C2 } = await lc(await nio(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'content')));
+  group('極神札・博打');
+  eq(C2.godIds.length, 100, '極神札100枚');
+  const cats = {};
+  for (const id of C2.godIds) for (const c of C2.cards[id].cat) cats[c] = (cats[c] || 0) + 1;
+  ok(Object.keys(cats).length === 13 && Object.values(cats).every((n) => n >= 7), '13カテゴリ全部に7枚以上');
+  ok(C2.godIds.every((id) => C2.cards[id].res?.length === 3), '極神札は全部スレの書き込み3つ');
+  const { Big: B2 } = await import('../engine/big.js');
+  eq(B2.from('1e6').powr(2).toString(), '1000000000000', 'Big.powr');
+  const { godChance: gc } = await import('../engine/god.js');
+  const bb = { balance: C2.balance, content: C2 };
+  eq(gc(bb, { presence: 0, depth: 0 }, 15), 0, '極神はB15では出ない');
+  ok(gc(bb, { presence: 0, depth: 0 }, 16) > 0 && gc(bb, { presence: 0, depth: 0 }, 16) < 0.01, '極神はB16から極小確率');
+  ok(C2.dungeons.unei?.unlock?.god, '運営の地下は極神札で開く');
 }
 
 console.log(`\n${pass} 通過 / ${fail} 失敗`);

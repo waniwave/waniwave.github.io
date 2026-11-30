@@ -21,7 +21,7 @@ floors:
   16: { claim: 500000, atk: 17 }
 
 # B17以降：前の階×claimMul、前の階＋atkAdd
-beyond: { claimMul: 3, atkAdd: 4 }
+beyond: { claimMul: 3, atkAdd: 2, atkMax: 55 }   # 攻めは55で頭打ち（100階を目指せるように。主張は伸び続ける）
 
 # 種類の倍率
 kinds:

@@ -10,7 +10,12 @@
 //   取り巻き { 呼ぶ, ごと, 盾 } 「ごと」ターンおきに取り巻きを呼ぶ。取り巻きがいる間、主への論破値×盾（→ 取り巻きを先に）
 //   逆さ   { ごと }        「ごと」ターンおきに、そのターンだけ番付が逆さ（→ 次のターンに大きく出す）
 //   一律   { ごと, Tier }  「ごと」ターンおきに、そのターンだけ全札がそのTier扱い（→ 枚数と重なりで押す）
-//   居留守 { ごと }        「ごと」ターンおきに、常連客の席を1つそのターンだけ止める（→ 札で押す）
+//   居留守 { ごと }        「ごと」ターンおきに、常連客の席を1つそのターンだけ止める
+//   修正パッチ { ごと }    「ごと」ターンおきに、そのターンだけ極神の力が止まる（→ 止まっていないターンに撃つ）
+//   鑑定   { 桁 }          戦闘の始めに、デッキの極神の力を持つ札1枚ごとに主張＋桁（極神が無ければ何もしない）
+//   累進課税 { ごと }      「ごと」ターンおきに、そのターンだけこの主に与える論破値が平方根（→ 課税のないターンに撃つ）
+//   桁喰い { 率 }          ターンの始めに、主張がこの戦闘の最大の一撃×率まで追いつく（→ 1ターンで削り切る・降参）
+//   規格外 { 桁 }          主張は最低でも10^桁（→ 極神を重ねる・降参）（→ 札で押す）
 const N = (v, d) => (typeof v === 'number' ? v : d);
 const every = (B, n) => n > 0 && B.turn % n === 0;
 
@@ -25,9 +30,28 @@ function isTarget(B, e, target) {
 export default {
   name: '仕掛け',
   kind: 'enemy',
-  text: '主の仕掛け（params.仕掛け）。結界・大技・熱くなる・回復・ノルマ・早指し・トゲ・手癖・取り巻き・逆さ・一律・居留守',
+  text: '主の仕掛け（params.仕掛け）。結界・大技・熱くなる・回復・ノルマ・早指し・トゲ・手癖・取り巻き・逆さ・一律・居留守・修正パッチ・鑑定・累進課税・桁喰い・規格外',
   params: { 仕掛け: [] },
   hooks: {
+    'battle.start': (ctx, next, me) => {
+      next();
+      const { battle: B, env } = ctx;
+      const e = env.api.findOwner(B, me.owner);
+      if (!e || e.dead) return;
+      const C = env.content;
+      let changed = false;
+      for (const g of list(me)) {
+        if (g.k === '鑑定') {
+          const n = [...B.hand, ...B.draw, ...B.discard].filter((c) => C.cards?.[c.id]?.god?.length && C.sets?.[C.cards[c.id].set]?.god || c.kata?.length).length;
+          if (n > 0) { e.claim = e.claim.mul(env.api.Big.pow10(N(g.桁, 5) * n)).floor(); changed = true; act(env, B, e, `鑑定：極神${n}枚。主張＋${N(g.桁, 5) * n}桁`); }
+        }
+        if (g.k === '規格外') {
+          const min = env.api.Big.pow10(N(g.桁, 100));
+          if (e.claim.lt(min)) { e.claim = min; changed = true; act(env, B, e, `規格外：主張は10^${N(g.桁, 100)}`); }
+        }
+      }
+      if (changed) { e.maxClaim = env.api.Big.max(e.maxClaim, e.claim); B.initialClaim = B.enemies.reduce((s, x) => s.add(x.claim), env.api.Big.from(0)); }
+    },
     'turn.start': (ctx, next, me) => {
       next();
       const { battle: B, env } = ctx;
@@ -35,6 +59,12 @@ export default {
       if (!e || e.dead) return;
       e.vars.playN = 0; e.vars.quotaMet = false;
       for (const g of list(me)) {
+        if (g.k === '修正パッチ' && every(B, N(g.ごと, 2))) { B.godPatched = B.turn; act(env, B, e, '修正パッチ：このターンだけ極神の力が止まる'); }
+        if (g.k === '累進課税' && every(B, N(g.ごと, 2))) act(env, B, e, '累進課税：このターンだけ、与える論破値が平方根');
+        if (g.k === '桁喰い') {
+          const best = env.api.Big.from(B.stats?.maxV ?? 0).mul(N(g.率, 2)).floor();
+          if (e.claim.lt(best)) { e.claim = best; e.maxClaim = env.api.Big.max(e.maxClaim, best); act(env, B, e, `桁喰い：主張が最大の一撃の${N(g.率, 2)}倍に追いついた`); }
+        }
         if (g.k === '大技' && every(B, N(g.ごと, 3))) { e.charged = true; act(env, B, e, '大技の構え（次の攻め×2）'); }
         if (g.k === 'ノルマ') {
           const c = env.api.mostCategory(B, env);
@@ -80,6 +110,7 @@ export default {
             ctx.V = ctx.V.mul(first ? N(g.初手, 1.5) : N(g.以後, 0.6)).floor();
           }
           if (g.k === '取り巻き' && B.enemies.some((x) => x !== e && !x.dead)) ctx.V = ctx.V.mul(N(g.盾, 0.5)).floor();
+          if (g.k === '累進課税' && every(B, N(g.ごと, 2))) { ctx.V = ctx.V.powr(0.5).floor(); env.api.log(B, { t: 'note', what: `${e.name}の累進課税：論破値が平方根に` }); }
           if (g.k === '結界') {
             const cap = e.maxClaim.mul(N(g.割合, 0.35)).floor();
             if (ctx.V.gt(cap)) { ctx.V = cap; env.api.log(B, { t: 'note', what: `${e.name}の結界：1回で削れるのは最大の主張の${Math.round(N(g.割合, 0.35) * 100)}%まで` }); }

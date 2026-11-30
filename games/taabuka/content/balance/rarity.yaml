@@ -4,7 +4,7 @@
 #  repeat … 量の無い効果（番付を動かす・札を変える・行動停止など）を何回起こすか
 #  vanilla… 効果の無い札を何回採点するか
 #  affixes… 拾ったときに付く刻印の数（mythic はそのうちミシック専用の刻印の数）
-order: [コモン, アンコモン, レア, レジェンダリー, ユニーク, ミシック]
+order: [コモン, アンコモン, レア, レジェンダリー, ユニーク, ミシック, 極神]   # 極神は極神札だけ（B16からの極神枠）。拾う重みは0
 
 defs:
   コモン:         { mul: 1,   repeat: 1, drawAdd: 0, vanilla: 1, affixes: 0, color: "#8d8a84" }
@@ -13,6 +13,7 @@ defs:
   レジェンダリー: { mul: 3,   repeat: 2, drawAdd: 1, vanilla: 2, affixes: 2, color: "#d4a017" }
   ユニーク:       { mul: 5,   repeat: 3, drawAdd: 2, vanilla: 3, affixes: 3, color: "#d4502c" }
   ミシック:       { mul: 8,   repeat: 4, drawAdd: 2, vanilla: 5, affixes: 3, mythic: 1, color: "rainbow" }
+  極神:           { mul: 13,  repeat: 5, drawAdd: 3, vanilla: 6, affixes: 0, color: "god" }
 
 # 札の種類の grade（最低レアリティ）
 gradeFloor: { 並: コモン, 上: アンコモン, 特上: レア, 極: レジェンダリー, 神: ユニーク }
@@ -34,7 +35,7 @@ fuse: { count: 3, max: レジェンダリー, zeni: { コモン: 10, アンコ�
 copy: { maxCopy: レジェンダリー, costMul: { コモン: 1, アンコモン: 1.5, レア: 2.5, レジェンダリー: 6 } }
 
 # 売値・買値・保険の掛け金に掛ける倍率
-value: { コモン: 1, アンコモン: 2, レア: 4, レジェンダリー: 10, ユニーク: 30, ミシック: 100 }
+value: { コモン: 1, アンコモン: 2, レア: 4, レジェンダリー: 10, ユニーク: 30, ミシック: 100, 極神: 2000 }
 
 # 帳場で買える札のレアリティ（段階ごと。段階の数字以下で一番上のもの）
 shopRarity: { 1: アンコモン, 3: レア }

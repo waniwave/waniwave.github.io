@@ -13,9 +13,10 @@ import { tierOf } from '../../engine/hand.js';
 import { cardStrength } from '../../engine/score.js';
 import { yieldText } from '../../engine/yield.js';
 import { comboEffText } from '../labels.js';
-import { play, discard, endTurn, predict, guestAction, guestActions, guestStatus, choicesFor, useItem, layerNoAt } from '../../engine/battle.js';
+import { play, allIn, discard, endTurn, predict, guestAction, guestActions, guestStatus, choicesFor, useItem, layerNoAt } from '../../engine/battle.js';
 import { askItem } from '../items.js';
 import { Big } from '../../engine/big.js';
+import { digitMeter } from '../graph.js';
 import { num as format, unitColor } from '../num.js';
 import { unitOf } from '../../engine/format.js';
 
@@ -224,9 +225,11 @@ export function battleScreen(o) {
   function renderCalc() {
     const hd = h('div.hd');
     const nums = h('div.nums');
-    const el = h('section.calc', {}, [hd, nums]);
+    const fml = h('div.fml');
+    const mtr = h('div.mtr');
+    const el = h('section.calc', {}, [hd, nums, fml, mtr]);
     tip(el, () => calcTip());
-    refs.calc = el; refs.calcHd = hd; refs.calcNums = nums;
+    refs.calc = el; refs.calcHd = hd; refs.calcNums = nums; refs.fml = fml; refs.mtr = mtr;
     return el;
   }
 
@@ -285,8 +288,10 @@ export function battleScreen(o) {
     tip(end, () => '<b>終了</b><br>ターンを終える。敵が予告どおりに動く');
     const itm = h('button.btn', { type: 'button', onclick: openItems }, ['品 ', h('span.n', { text: B.items.length })]);
     tip(itm, () => `<b>お品書き</b><br>${B.items.length ? B.items.map((it) => esc(itemName(it))).join('、') : '持っていない'}`);
-    refs.ops = { dis, ply, end, itm };
-    el.append(dis, ply, end, itm);
+    const ain = h('button.btn.allin', { type: 'button', onclick: doAllIn }, ['全ツッパ']);
+    tip(ain, () => `<b>全ツッパ</b><br>手札を全部1回で出す（戦闘に1回）。採点札1枚ごとに×${balance.economy.allIn?.per ?? 3}。倒し切れば宿銭×2・札1枚追加。届かなければ、このターンはもう出せない`);
+    refs.ops = { dis, ply, end, itm, ain };
+    el.append(dis, ply, end, itm, ain);
     for (const a of guestActions(B, env)) {
       const b = h('button.btn', { type: 'button', onclick: () => doGuest(a) }, [a.label]);
       const m = content.vocab.get('mechanic', content.guests[B.guestSwap || B.guest]?.mechanic);
@@ -328,6 +333,7 @@ export function battleScreen(o) {
       calc.classList.add('empty');
       calcHd.replaceChildren(h('b', { text: '―' }));
       calcNums.replaceChildren(B.result ? '' : '札を選ぶ');
+      fmlRender([]); meterRender(null);
     } else {
       try {
         const p = predict(B, env, st.sel, st.target, { ...defaults(need), ...st.choices });
@@ -338,6 +344,7 @@ export function battleScreen(o) {
         else kids.push(h('span', { text: format(p.S) }), h('span.op', { text: '×' }), h('span', { text: fmtMul(p.M) }), h('span.op', { text: '＝' }), h('span.v', { text: format(p.V) }));
         calcNums.replaceChildren(...kids);
         fitText(calcNums.firstChild);
+        if (p.uncertain) { fmlRender([]); meterRender(null); } else { fmlRender(p.steps); meterRender(p.V); }
         for (const [k, type] of Object.entries(need)) {
           const cur = st.choices[k] ?? defaults(need)[k];
           calcNums.append(h('button.btn.ask', { type: 'button', onclick: async (e) => {
@@ -356,6 +363,7 @@ export function battleScreen(o) {
     const P = balance.hands.play;
     const n = st.sel.length;
     refs.ops.ply.disabled = !!B.result || B.playsLeft <= 0 || n < P.minCards || n > (B.maxPlay ?? P.maxPlayCards) || (B.fixedPlay != null && n !== Math.min(B.fixedPlay, B.hand.length));
+    if (refs.ops.ain) refs.ops.ain.disabled = !!B.result || B.allInUsed || B.playsLeft <= 0 || !B.hand.length;
     refs.ops.dis.disabled = !!B.result || B.discardsLeft <= 0 || B.sealed.discard || n < P.minCards || n > P.maxDiscardCards
       || B.hand.some((c) => c.enh && balance.hands.enhancements[c.enh]?.blocksDiscard);
     {
@@ -388,6 +396,57 @@ export function battleScreen(o) {
     const cmb = [...new Set((p.steps || []).filter((x) => x.src?.kind === 'combo').map((x) => x.src.name))];
     for (const n of cmb) kids.push(h('span.cmbtag', { text: `◎${n}` }));
     return kids;
+  }
+
+  /** 式：手順列を「強さ × 倍率 × 常連×10 … ＝ 論破値」の項に畳む */
+  function fmlSrc(src) {
+    if (!src) return '';
+    if (src.kind === 'overlap') return `${src.id}${src.n}枚`;
+    if (src.kind === 'banzuke') return '番付';
+    if (src.name) return String(src.name).slice(0, 8);
+    const c = src.id && (content.cards[src.id] || content.regulars?.[src.id] || content.relics?.[src.id]);
+    if (c?.name) return c.name.slice(0, 8);
+    return { regular: '常連', guest: '宿泊客', relic: '置物', combo: 'コンボ', card: '札', enh: '仕込み', god: '極神' }[src.kind] ?? '';
+  }
+  function fmlTerms(steps) {
+    let T = [];
+    let xS = false; let xM = false;
+    for (const st of steps || []) {
+      switch (st.type) {
+        case 'hand': T = [{ k: 's', v: format(st.S), l: '強さ' }, { op: '×', k: 'm', v: fmtMul(st.M), l: '倍率' }]; xS = false; xM = false; break;
+        case 'S': if (!T.length) break; if (!xS) T[0].v = format(st.S); else T.push({ op: '+', k: 's', v: format(st.add), l: fmlSrc(st.src) }); break;
+        case 'M': if (!T.length) break; if (!xM) T[1].v = fmtMul(st.M); else T.push({ op: '+', k: 'm', v: fmtMul(st.add), l: fmlSrc(st.src) }); break;
+        case 'floorM': if (T[1] && !xM) T[1].v = fmtMul(st.M); break;
+        case 'xS': xS = true; T.push({ op: '×', k: 'x', v: fmtMul(st.mul), l: fmlSrc(st.src), mag: Big.from(st.mul).log10(), src: st.src?.kind }); break;
+        case 'xM': xM = true; T.push({ op: '×', k: 'x', v: fmtMul(st.mul), l: fmlSrc(st.src), mag: Big.from(st.mul).log10(), src: st.src?.kind }); break;
+        case 'xV': T.push({ op: '×', k: 'x', v: fmtMul(st.mul), l: fmlSrc(st.src), mag: Big.from(st.mul).log10(), src: st.src?.kind }); break;
+        case 'pow': T.push({ op: '^', k: 'p', v: String(st.pow), l: fmlSrc(st.src), mag: 6, src: 'god' }); break;
+        case 'final': T.push({ op: '＝', k: 'v', v: format(st.V), l: '', mag: Math.min(8, Big.from(st.V).isZero() ? 0 : Big.from(st.V).log10() / 4) }); break;
+        default: break;
+      }
+    }
+    // 長すぎる式は「以下略」。略も掛かる（演出）
+    const MAX = 9;
+    if (T.length > MAX) {
+      const head = T.slice(0, 3); const tail = T.slice(-(MAX - 4)); const mid = T.slice(3, T.length - (MAX - 4));
+      T = [...head, { op: '×', k: 'r', v: `以下略（${mid.length}項）`, l: '', mag: 1 }, ...tail];
+    }
+    return T;
+  }
+  function fmlRender(steps) {
+    if (!refs.fml) return;
+    const T = fmlTerms(steps);
+    refs.fml.replaceChildren(...T.flatMap((t) => [
+      t.op ? h('span.fo', { text: t.op }) : null,
+      h(`span.fc.k-${t.k}${t.src ? `.s-${t.src}` : ''}`, { style: { fontSize: `${Math.round(11 + Math.min(13, Math.max(0, t.mag || 0) * 1.6))}px` } }, [h('b', { text: t.v }), t.l ? h('small', { text: t.l }) : null]),
+    ].filter(Boolean)));
+    refs.fml.scrollLeft = 1e6;
+  }
+  function meterRender(V, claimOver) {
+    if (!refs.mtr) return;
+    const t = B.enemies[st.target];
+    const claim = claimOver !== undefined ? claimOver : t && !t.dead && !t.hideClaim ? t.claim : null;
+    refs.mtr.replaceChildren(V == null ? '' : digitMeter(V, claim));
   }
 
   function calcTip() {
@@ -439,6 +498,12 @@ export function battleScreen(o) {
     const tgt = st.target;
     st.choices = {};
     await act(() => play(B, env, idx, tgt, { choices }));
+  }
+  async function doAllIn() {
+    if (refs.ops.ain?.disabled || B.result) return;
+    const tgt = st.target;
+    st.sel = []; st.choices = {};
+    await act(() => allIn(B, env, tgt, { choices: {} }));
   }
   async function doDiscard() {
     if (refs.ops.dis.disabled) return;
@@ -531,7 +596,9 @@ export function battleScreen(o) {
           }
           let pitch = 0;
           const comboShown = new Set();
-          for (const s of e.steps) {
+          for (const [si, s] of e.steps.entries()) {
+            const n0 = T.length;
+            const sofar = e.steps.slice(0, si + 1);
             if (s.src?.kind === 'combo' && !comboShown.has(s.src.id)) {
               comboShown.add(s.src.id);
               let ms = 0;
@@ -577,6 +644,11 @@ export function battleScreen(o) {
                 calcSet(s.S, s.M); burn(s.S, s.M);
               } }); break;
               case 'floorM': T.push({ ms: MS.note, run: () => calcSet(s.S, s.M) }); break;
+              case 'pow': T.push({ ms: MS.slam * 1.6, run: () => {
+                queue.pop(`${s.pow}乗`, refs.calc, null, 'x');
+                queue.slam(refs.calc); queue.shake(app, 7, 400);
+                try { SE.taiko(); } catch { /* 音なし */ }
+              } }); break;
               case 'note': T.push({ ms: MS.note, run: () => queue.pop(s.what, srcEl(s.src), null, 'note') }); break;
               case 'final': T.push({ ms: MS.final + 260, run: () => {
                 calcSet(s.S, s.M, s.V);
@@ -585,6 +657,13 @@ export function battleScreen(o) {
                 queue.slam(refs.calc); burn(s.S, s.M); SE.taiko();
               } }); break;
               default: break;
+            }
+            if (['hand', 'S', 'M', 'xM', 'xS', 'xV', 'pow', 'final'].includes(s.type)) {
+              const last = T[T.length - 1];
+              if (T.length > n0 && last) {
+                const run0 = last.run;
+                last.run = (...a) => { const r = run0(...a); fmlRender(sofar); const tc = tgtClaim; meterRender(s.type === 'final' ? s.V : Big.from(s.S).mul(s.M), tc ?? null); return r; };
+              }
             }
           }
           // 演出の段階（k＝log10（V ÷ 狙った敵の残り主張））と桁越え。再生は与えた後
@@ -611,6 +690,10 @@ export function battleScreen(o) {
         case 'broken': T.push({ ms: MS.note, run: () => queue.pop(`${e.card} が割れた`, refs.calc, null, 'note') }); break;
         case 'zeni': T.push({ ms: MS.note, run: () => { queue.pop(`宿銭+${e.add}`, refs.zeni, null, 'note'); } }); break;
         case 'overkill': if (e.level) T.push({ ms: MS.banner, run: () => queue.banner(e.level, 'big') }); break;
+        case 'allin': T.push({ ms: MS.banner, run: () => { queue.banner(`全ツッパ（${e.n}枚）`, 'big god'); queue.shake(app, 8, 500); } }); break;
+        case 'slot': T.push({ ms: MS.banner * 1.4, run: () => { queue.banner(`［${e.reel.join('｜')}］${e.win ? (e.reel[0] === '7' && e.reel[1] === '7' && e.reel[2] === '7' ? '　大当たり！' : '　当たり') : ''}`, e.win ? 'big god' : 'small'); } }); break;
+        case 'gamble': T.push({ ms: MS.note * 2, run: () => queue.banner(`${e.name}：${e.win ? '当たり！' : '外れ'}`, e.win ? 'big' : 'small', 700) }); break;
+        case 'god': T.push({ ms: MS.banner, run: () => { queue.banner(`極神「${e.name}」`, 'big god'); queue.shake(app, 6, 500); try { SE.taiko(); } catch { /* 音なし */ } } }); break;
         case 'turn': T.push({ ms: e.n > 1 ? 420 : 0, run: () => { setGuard(0, 'turn'); if (e.n > 1) queue.banner(`${e.n}ターン目`, 'small', 600); } }); break;
         case 'attack': T.push({ ms: MS.enemy, run: () => {
           const f = foe(e.enemy);

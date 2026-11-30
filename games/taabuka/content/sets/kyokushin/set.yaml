@@ -1,0 +1,7 @@
+id: kyokushin
+name: 極神札
+unlock: { never: true }          # 普通の札の山には入らない。B16 から極神枠で出る（engine/god.js godChance）
+god: true
+color: "#e8b400"
+keywords: []
+intro: ターム強さ議論スレで「最強」と結論が出た書き込みが、議論の熱で実体化した札。拾うとゲームが壊れる。

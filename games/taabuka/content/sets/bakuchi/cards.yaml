@@ -1,0 +1,87 @@
+# 博打（10枚）。力は engine/god.js（極神札と同じ仕組みの小さい版）。kakuhen: true の札を出すと確変に入ることがある
+
+- id: bk_chouhan
+  name: "丁半"
+  cat: ["宿"]
+  grade: 並
+  kakuhen: true
+  text: "女将がサイコロを振る。半分の確率で論破値×10、外れると÷10"
+  flavor: "壺の中でサイコロが鳴る。"
+  god: [{"p": "gamble", "pr": 0.5, "win": 1, "lose": -1}]
+
+- id: bk_meoshi
+  name: "目押し"
+  cat: ["速さ"]
+  grade: 上
+  kakuhen: true
+  text: "リールが回る。両端が揃えば×10、7が3つで×100"
+  flavor: "押したのは指ではない。祈りだ。"
+  god: [{"p": "slot", "k": 1}]
+
+- id: bk_hinshi
+  name: "瀕死ほど熱い"
+  cat: ["死"]
+  grade: 上
+  text: "減った体力1割ごとに論破値×2"
+  flavor: "残り1から本気を出す。"
+  god: [{"p": "exp", "of": "hpPct", "k": 0.301}]
+
+- id: bk_ooana
+  name: "大穴"
+  cat: ["動物"]
+  grade: 特上
+  kakuhen: true
+  text: "1割の確率で論破値×1000"
+  flavor: "単勝万馬券。鞍上は猫。"
+  god: [{"p": "gamble", "pr": 0.1, "win": 3, "lose": 0}]
+
+- id: bk_zenkake
+  name: "全賭け"
+  cat: ["格ゲー"]
+  grade: 上
+  kakuhen: true
+  text: "3割の確率で論破値×100。外れると÷3"
+  flavor: "ゲージも体力も、全部入れる。"
+  god: [{"p": "gamble", "pr": 0.3, "win": 2, "lose": -0.477}]
+
+- id: bk_kakuhen
+  name: "確変突入"
+  cat: ["ター"]
+  grade: 特上
+  kakuhen: true
+  text: "出すと高い確率で確変に入る（突入中は出しが時々×77）。論破値×2"
+  flavor: "台が光った。宿の電気も光った。"
+  god: [{"p": "flat", "log": 0.301}]
+
+- id: bk_tenjou
+  name: "天井"
+  cat: ["老"]
+  grade: 上
+  text: "この戦闘で博打に外れた回数ぶん、論破値×3を繰り返す"
+  flavor: "外れの数だけ近づいている。"
+  god: [{"p": "exp", "of": "misses", "k": 0.477}]
+
+- id: bk_baipush
+  name: "倍プッシュ"
+  cat: ["スレ"]
+  grade: 特上
+  text: "採点されるたび、この戦闘の出しが全部×2（累積）"
+  flavor: "帰れば勝ちなのに、もう一回。"
+  god: [{"p": "stack", "x": 2}]
+
+- id: bk_777
+  name: "スリーセブン"
+  cat: ["食べ物"]
+  grade: 極
+  kakuhen: true
+  text: "リールが回る。両端が揃えば×100、7が3つで×10000"
+  flavor: "ジャラジャラ。"
+  god: [{"p": "slot", "k": 2}]
+
+- id: bk_osaisen
+  name: "お賽銭"
+  cat: ["湯"]
+  grade: 並
+  text: "宿銭+7。半分の確率で論破値×3"
+  flavor: "ご縁がありますように。"
+  god: [{"p": "zeni", "n": 7}, {"p": "gamble", "pr": 0.5, "win": 0.477, "lose": 0}]

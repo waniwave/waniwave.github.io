@@ -1,0 +1,23 @@
+id: dg_unei_1
+dungeon: unei
+name: 問い合わせ窓口
+floors: [1, 3]
+line: 「修正予定」と書かれた扉が、どこまでも続いている。
+palette: {bg: '#f0e6e6', ink: '#2a2520'}
+doors: {戦い: 44, 精鋭: 15, 宝: 11, 商い: 10, 湯: 9, 謎: 10}
+groups:
+- [en_f_unei_1a]
+- [en_f_unei_1b]
+- [en_f_unei_1c]
+- [en_f_unei_1d]
+- [en_f_unei_1a, en_f_unei_1b]
+- [en_f_unei_1c, en_f_unei_1d]
+- [en_f_unei_1a, en_f_unei_1c]
+- [en_f_unei_1b, en_f_unei_1d, en_f_unei_1a]
+elites: [en_f_unei_1e, en_kamige]
+bosses: [en_b_unei_madoguchi]
+warden: en_kaerimichi
+stalker: en_shisen
+quirk:
+  name: Tier8の罠
+  params: {確率: 0.25}

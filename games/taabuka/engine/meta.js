@@ -692,7 +692,8 @@ export function dungeonList(base, H) {
   const C = base.content;
   const ds = decorState(base, H);
   const all = Object.values(C.dungeons || {});
-  const clearAll = all.filter((d) => !d.unlock?.clearAll).every((d) => H.records.dgClear?.[d.id]);
+  const clearAll = all.filter((d) => !d.unlock?.clearAll && !d.unlock?.god).every((d) => H.records.dgClear?.[d.id]);
+  const godSeen = (H.kata?.length || 0) > 0 || H.stash.some((x) => x.type === 'card' && C.cards[x.id]?.god?.length && C.sets?.[C.cards[x.id].set]?.god) || !!H.records.godSeen;
   const out = [{ id: 'honko', name: '本坑', open: true, line: '宿の床下に、ター深がある。', cats: [], prefix: 'B' }];
   for (const d of all) {
     const u = d.unlock || {};
@@ -700,6 +701,7 @@ export function dungeonList(base, H) {
     if (u.key) { open = (H.dungeons || []).includes(d.id); how = `鍵「${C.souvenirs[u.key]?.name ?? u.key}」を本坑で拾って持ち帰る`; }
     else if (u.rank != null) { open = ds.rankIx >= u.rank; how = `宿の格「${C.decor?.ranks?.[u.rank]?.name ?? u.rank}」になる`; }
     else if (u.clearAll) { open = clearAll; how = 'ほかの全ての穴の層主（3層め）を倒す'; }
+    else if (u.god) { open = godSeen; how = '極神札を宿に持ち帰る'; }
     out.push({ ...d, open, how, cleared: !!H.records.dgClear?.[d.id], deepest: H.records.deepestDg?.[d.id] ?? 0 });
   }
   return out;
@@ -758,7 +760,7 @@ export function beginDive(base, H, o) {
   const D = createDive(base, {
     seed: o.seed, guest: L.guest, depth: L.depth, deck, seats, items, charm,
     relics: g?.relic ? [{ uid: `g_${g.relic}`, id: g.relic, guest: true }] : [],
-    pool: poolOf(base, H, L.guest), carry: carryOf(base, H, 0), guestState: { ...(L.choose?.[L.guest] || {}) }, seenEvents: H.records.seenEvents || [],
+    pool: poolOf(base, H, L.guest), carry: carryOf(base, H, 0), guestState: { ...(L.choose?.[L.guest] || {}) }, seenEvents: H.records.seenEvents || [], pity: H.pity || {},
     ...(L.shibari ? { shibari: L.shibari } : {}), ...(L.warp ? { startFloor: L.warp } : {}), dungeon: L.dungeon || 'honko',
   });
   // 宿の内装の便利（暖簾＝始めの宿銭、湯＝体力の上限）
@@ -931,7 +933,7 @@ function beginSudomari(base, H, o) {
   H.sudomari -= 1;
   const D = createDive(base, {
     seed: o.seed, guest, depth: 0, deck, relics: g?.relic ? [{ uid: `g_${g.relic}`, id: g.relic, guest: true }] : [],
-    pool: poolOf(base, H, guest), carry: carryOf(base, H, 0), sudomari: true, maxFloor: inn(base).sudomariFloors,
+    pool: poolOf(base, H, guest), carry: carryOf(base, H, 0), sudomari: true, maxFloor: inn(base).sudomariFloors, pity: H.pity || {},
   });
   D.innDive = H.records.dives + 1;
   H.records.dives += 1;
@@ -963,13 +965,23 @@ export function finishDive(base, H, D) {
   // 見た謎を覚える（宿泊客の連作の続きが出るように）
   if (D.events?.length) R.seenEvents = [...new Set([...(R.seenEvents || []), ...D.events])];
 
+  if (D.result.outcome === 'escaped' && [...D.deck, ...D.pouch, ...D.charm].some((x) => C.cards[x.id]?.god?.length && C.sets?.[C.cards[x.id].set]?.god)) R.godSeen = true;
+  // 天井の数は潜行をまたいで残る
+  if (D.pity) H.pity = { ...D.pity };
+  // ジャックポットの噂（掲示板の祭り）
+  for (const j of D.stats.jackpots || []) {
+    const lines = j.what === 'god' ? [`B${j.floor}で極神出たらしい`, 'マジかよ', 'スクショはよ', 'ソース：宿の掲示板'] : [`B${j.floor}でミシック引いたやつおる`, '天井だろ', '羨ましい'];
+    (H.matsuri ||= []).unshift({ floor: j.floor, what: j.what, lines, dive: H.records.dives });
+  }
+  if (H.matsuri) H.matsuri.length = Math.min(H.matsuri.length, 30);
   if (D.result.outcome === 'escaped') {
     // 1. デッキ・席・懐・お守り袋・お品書きを全て蔵へ。宿銭は財布へ（借金を先に引く）
     const things = [
       ...D.deck.map((x) => asStash(x, 'card')), ...D.seats.map((x) => asStash(x, 'regular')),
       ...D.items.map((x) => asStash(x, 'item')), ...D.pouch, ...D.charm,
     ].filter((x) => !x.borrowed);
-    let zeni = D.zeni;
+    let zeni = Math.round(D.zeni * (D.result.greedMul || 1));
+    rep.greedMul = D.result.greedMul || 1;
     // 2. 置物を換金（宿泊客の最初の置物は除く）
     rep.relicCash = D.relics.filter((r) => !r.guest).reduce((s, r) => s + (econ(base).relicCash[C.relics?.[r.id]?.grade] ?? 0), 0);
     zeni += rep.relicCash;
@@ -1016,6 +1028,10 @@ export function finishDive(base, H, D) {
   } else {
     // 未帰還：お守り袋の中身だけ蔵へ。それ以外は全て失う
     for (const x of D.charm) { const c = clean(x); H.stash.push(c); }
+    // 型の付いた札は宿に戻る。三途の川で釣り（極神）なら懐も戻る
+    const godBack = D.practice || D.sudomari ? [] : [...D.deck.filter((x) => x.kata?.length && !x.borrowed).map((x) => asStash(x, 'card')), ...(D.god?.keepPouch ? D.pouch : [])];
+    for (const x of godBack) { const c = clean(x); H.stash.push(c); rep.got.push(nameOf(base, x)); }
+    const backUids = new Set(godBack.map((x) => x.uid));
     // 稽古：持ち込んだ札・常連客・お品書きは蔵へ戻し、デッキの編成もそのまま
     if (D.practice) {
       const back = [...D.deck.map((x) => asStash(x, 'card')), ...D.seats.map((x) => asStash(x, 'regular')), ...D.items.map((x) => asStash(x, 'item'))]
@@ -1027,7 +1043,7 @@ export function finishDive(base, H, D) {
     }
     const lostThings = D.sudomari ? [] : D.practice ? [...D.pouch] : [
       ...D.deck.map((x) => asStash(x, 'card')), ...D.seats.map((x) => asStash(x, 'regular')), ...D.items.map((x) => asStash(x, 'item')), ...D.pouch,
-    ].filter((x) => !x.borrowed);
+    ].filter((x) => !x.borrowed && !backUids.has(x.uid));
     let kuyoSum = 0;
     for (const x of lostThings) {
       rep.lost.push(nameOf(base, x));
@@ -1132,4 +1148,64 @@ export function finishDive(base, H, D) {
   rep.posts = postThread(base, H, D, rep);
   for (let i = 0; i < decorState(base, H).perks.rumor; i++) addRumor(base, H);
   return rep;
+}
+
+// ───────────────────────── 型（稽古場Lv3〜）：極神札の力を記録し、どの札にも宿す ─────────────────────────
+
+/** 型の状況：取れる極神札・取った型・1枚に宿せる数 */
+export function kataInfo(base, H) {
+  const C = base.content;
+  const per = facility(base, H, 'keiko').kata || 0;
+  const have = new Set(H.kata || []);
+  const godCards = H.stash.filter((x) => x.type === 'card' && C.cards[x.id]?.god?.length);
+  const takeable = [...new Set(godCards.map((x) => x.id))].filter((id) => !have.has(id));
+  return { per, kata: [...have], takeable, cost: base.balance.economy.kata };
+}
+
+/** 極神札の型を取る（札はそのまま残る） */
+export function takeKata(base, H, id) {
+  const info = kataInfo(base, H);
+  check(info.per > 0, '稽古場を改装（Lv3）すると型を取れる');
+  check(info.takeable.includes(id), 'その極神札を蔵に持っていない');
+  const z = info.cost.take.zeni;
+  check(H.zeni >= z, `宿銭が${z}要る`);
+  H.zeni -= z;
+  (H.kata ||= []).push(id);
+  return H;
+}
+
+/** 札に型を宿す費用 */
+export function kataCost(base, H, u) {
+  const x = find(H, u);
+  const P = base.balance.economy.kata.put;
+  const n = x?.kata?.length || 0;
+  return { zeni: Math.round(P.zeni * P.grow ** n), souvenirs: P.souvenirs * (n + 1) };
+}
+
+/** 札に型を宿す */
+export function putKata(base, H, u, id) {
+  const info = kataInfo(base, H);
+  const x = find(H, u);
+  check(x && x.type === 'card', '札を選ぶ');
+  check(info.kata.includes(id), 'まだその型を取っていない');
+  check(!(x.kata || []).includes(id), 'その型はもう宿っている');
+  check((x.kata?.length || 0) < info.per, `この札にはもう宿せない（稽古場を改装すると1枚に${info.per}つより多く）`);
+  const c = kataCost(base, H, u);
+  const sv = H.stash.filter((s) => s.type === 'souvenir');
+  const svN = sv.reduce((n, s) => n + (s.n || 1), 0);
+  check(H.zeni >= c.zeni, `宿銭が${c.zeni}要る`);
+  check(svN >= c.souvenirs, `お土産が${c.souvenirs}つ要る`);
+  H.zeni -= c.zeni;
+  for (let k = 0; k < c.souvenirs; k++) { const s = H.stash.find((y) => y.type === 'souvenir'); if (s) paySouvenir(H, s.id, 1); }
+  (x.kata ||= []).push(id);
+  return H;
+}
+
+/** 札から型を外す（ただ） */
+export function dropKata(base, H, u, id) {
+  const x = find(H, u);
+  check(x && x.kata?.includes(id), 'その型は宿っていない');
+  x.kata = x.kata.filter((k) => k !== id);
+  if (!x.kata.length) delete x.kata;
+  return H;
 }

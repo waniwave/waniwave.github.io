@@ -269,6 +269,8 @@ export async function loadContent(io) {
   for (const id of Object.keys(FL.testimony || {})) if (!content.enemies[id] && !content.cards[id]) add('error', '参照', 'flavor.testimony', `「${id}」が無い`);
   // おふざけ札（joke: true のセット）。普通の札の山には入らず「おふざけ枠」で出る
   content.jokeIds = Object.values(content.cards).filter((d) => content.sets[d.set]?.joke).map((d) => d.id).sort();
+  // 極神札（god: true のセット）。B16 から「極神枠」でだけ出る
+  content.godIds = Object.values(content.cards).filter((d) => content.sets[d.set]?.god && d.god?.length).map((d) => d.id).sort();
   return { content, issues };
 }
 
@@ -605,10 +607,10 @@ export function validateContent(content, add) {
   for (const d of [...Object.values(content.cards), ...Object.values(content.regulars), ...Object.values(content.relics), ...Object.values(content.enemies)]) checkKwUse(content, d, add);
   for (const d of Object.values(content.cards)) {
     withCtx(d, (ctx) => {
-      unknownKeys(d, ['id', 'name', 'cat', 'tier', 'grade', 'origin', 'text', 'flavor', 'kw', 'fx', 'show', 'rule', 'test', 'set'], add);
+      unknownKeys(d, ['id', 'name', 'cat', 'tier', 'grade', 'origin', 'text', 'flavor', 'kw', 'fx', 'show', 'rule', 'test', 'set', 'god', 'res', 'kakuhen'], add);
       req(d, add, { name: 'string', grade: 'string' });
       if (!ID_RE.test(d.id)) add('error', '形', d.id, 'id は英小文字・数字・_ で（例：rk_shineei）');
-      if (!Array.isArray(d.cat) || d.cat.length < 1 || d.cat.length > 3) add('error', '形', d.id, 'cat は1〜3個の並び');
+      if (!Array.isArray(d.cat) || d.cat.length < 1 || d.cat.length > (d.god ? 13 : 3)) add('error', '形', d.id, 'cat は1〜3個の並び');
       else for (const c of d.cat) if (!b.tiers.categories.includes(c)) add('error', '形', d.id, `知らないカテゴリ「${c}」。${hint(c, b.tiers.categories)}`);
       if (d.tier != null) add('error', '形', d.id, 'tier は書かない（札の強さはカテゴリのTierで決まる）');
       checkGrade(content, d, add);

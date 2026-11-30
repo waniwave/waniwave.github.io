@@ -1,5 +1,6 @@
 # 読み込むファイルの一覧。node tools/check.mjs --fix-index で自動で書き直す（手で直さない）
 sets:
+  bakuchi: [cards.yaml, set.yaml]
   chahan: [cards.yaml, set.yaml]
   gentei: [cards.yaml, regulars.yaml, set.yaml]
   h_dakuten: [cards.yaml, set.yaml]
@@ -46,6 +47,7 @@ sets:
   ikea: [cards.yaml, regulars.yaml, relics.yaml, set.yaml]
   iwaku: [cards.yaml, set.yaml]
   koutei: [cards.yaml, regulars.yaml, relics.yaml, set.yaml]
+  kyokushin: [cards.yaml, set.yaml]
   maap: [cards.yaml, regulars.yaml, relics.yaml, set.yaml]
   noren_soto: [cards.yaml, items.yaml, relics.yaml, set.yaml]
   ofuzake: [cards.yaml, set.yaml]
@@ -116,6 +118,10 @@ layers:
   - dg_kousha_2.yaml
   - dg_kousha_3.yaml
   - dg_kousha_soko.yaml
+  - dg_unei_1.yaml
+  - dg_unei_2.yaml
+  - dg_unei_3.yaml
+  - dg_unei_soko.yaml
   - dg_urayama_1.yaml
   - dg_urayama_2.yaml
   - dg_urayama_3.yaml
