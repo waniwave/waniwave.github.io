@@ -28,7 +28,12 @@ export async function release(next) {
   const build = next ?? cur.replace(/(\d+)$/, (n) => String(Number(n) + 1));
   html = html.replace(/window\.BUILD = '[^']+'/, `window.BUILD = '${build}'`);
   await writeFile(idx, html);
-  const files = [...FILES, ...(await Promise.all(DIRS.map(walk))).flat()].sort();
+  // 読み込みを1回で済ませる束（content の .js 以外を全部）。main.js の fetchIO が最初にこれを読む
+  const texts = (await walk('content')).filter((f) => !f.endsWith('.js')).sort();
+  const bundle = { build, files: {} };
+  for (const f of texts) bundle.files[f.slice('content/'.length)] = await readFile(path.join(ROOT, f), 'utf8');
+  await writeFile(path.join(ROOT, 'content.bundle.json'), JSON.stringify(bundle));
+  const files = [...FILES, 'content.bundle.json', ...(await Promise.all(DIRS.map(walk))).flat()].sort();
   const sw = (await readFile(path.join(ROOT, 'sw.js'), 'utf8'))
     .replace(/const BUILD = '[^']*';/, `const BUILD = '${build}';`)
     .replace(/const FILES = \[[\s\S]*?\];/, `const FILES = [\n${files.map((f) => `  './${f}',`).join('\n')}\n];`);

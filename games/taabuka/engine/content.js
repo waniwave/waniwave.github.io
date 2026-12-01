@@ -85,9 +85,27 @@ export function fetchIO(base, build, impl = {}) {
     }
     throw last;
   };
+  // 束（content.bundle.json）：公開のとき tools/release.mjs が作る。BUILD が合えば1回の取得で全部の文を読む
+  let bundle = null;
+  const getBundle = () => (bundle ??= (async () => {
+    try {
+      const r = await f(new URL(`content.bundle.json?v=${encodeURIComponent(build)}`, base).href);
+      if (!r.ok) return null;
+      const b = await r.json();
+      return b?.build === build ? b.files : null;
+    } catch { return null; }
+  })());
   return {
     expect: (n) => { P.total = n + P.done; tell(); },
-    readText: (p) => retry(p, () => slot(async () => {
+    readText: async (p) => {
+      const b = await getBundle();
+      if (b && typeof b[p] === 'string') { P.done += 1; tell(); return b[p]; }
+      return readOne(p);
+    },
+    importModule: (p) => retry(p, (i) => slot(() => imp(i ? `${url(p)}&r=${i}` : url(p)))),
+  };
+  function readOne(p) {
+    return retry(p, () => slot(async () => {
       const r = await f(url(p));
       if (!r.ok) {
         const e = new Error(`content/${p} が読めない（${r.status}）`);
@@ -95,10 +113,8 @@ export function fetchIO(base, build, impl = {}) {
         throw e;
       }
       return r.text();
-    })),
-    // import() は一度失敗した URL を覚えてしまうので、取り直すときは URL を変える
-    importModule: (p) => retry(p, (i) => slot(() => imp(i ? `${url(p)}&r=${i}` : url(p)))),
-  };
+    }));
+  }
 }
 
 /** 同時に取りに行くファイルの数と、取り直す回数 */

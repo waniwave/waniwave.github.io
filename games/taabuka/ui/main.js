@@ -31,6 +31,31 @@ import { createCoach } from './coach.js';
 import { rules } from './lessons.js';
 import { createBattle, openBattle, startBattle, makeBattleCard, attachCard } from '../engine/battle.js';
 
+// ───── 戻る操作（Android の端スワイプ・戻るボタン、ブラウザの戻る）でゲームが閉じないように ─────
+// 履歴に1段「ゲーム中」を積んでおき、戻られたら積み直す。戻る操作は「開いている物を閉じる」に読み替える
+(function backGuard() {
+  try {
+    history.replaceState({ tb: 'base' }, '');
+    history.pushState({ tb: 'game' }, '');
+  } catch { return; }
+  let lastWarn = 0;
+  addEventListener('popstate', () => {
+    try { history.pushState({ tb: 'game' }, ''); } catch { /* 履歴に積めない */ }
+    // 1. 一番上のシート（確認・選択）を閉じる
+    const backs = [...document.querySelectorAll('.sheet-back')];
+    const top = backs.at(-1);
+    if (top) { const x = [...top.querySelectorAll('button')].find((b) => /^(やめる|閉じる|戻る|キャンセル)$/.test(b.textContent.trim())); if (x) { x.click(); return; } top.click(); if (!top.isConnected) return; }
+    // 2. 説明の窓を閉じる
+    const tipEl = document.getElementById('tip');
+    if (tipEl?.classList.contains('on')) { hideTip(); return; }
+    // 3. 画面の上の「戻る」（施設・蔵・図鑑など）
+    const back = [...document.querySelectorAll('#app > .scr .itop button, #app > .scr header button')].find((b) => /戻る|‹|宿へ/.test(b.textContent.trim()) && !b.disabled);
+    if (back) { back.click(); return; }
+    // 4. それ以外は閉じない（潜行・戦闘中など）
+    if (Date.now() - lastWarn > 2500) { lastWarn = Date.now(); toast('ゲームを終えるときは、アプリを閉じてください'); }
+  });
+}());
+
 const BUILD = window.BUILD || 'dev';
 const app = document.getElementById('app');
 const settings = loadSettings();
@@ -371,3 +396,4 @@ const coach = dev ? { on: () => false, tick() {}, reset() {}, setOn() {}, pause(
 innCtx.coach = coach;
 window.__taabuka.coach = coach;
 home();
+
