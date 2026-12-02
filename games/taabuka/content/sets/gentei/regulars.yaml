@@ -13,11 +13,11 @@
 - id: gt_r_kurouto
   name: 玄人
   grade: 極
-  text: 5枚採点されると掛け×2
+  text: 出せる最大の枚数で採点されると掛け×2
   flavor: 縛られるほど強い。
   fx:
   - when: 出し
-    if: {採点枚数: 5}
+    if: {最大枚数: true}
     do:
     - {掛け: 2}
 

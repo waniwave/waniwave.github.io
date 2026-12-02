@@ -223,7 +223,7 @@ export function createBattle(base, o) {
     v: 1, floor: o.floor ?? 1, powerFloor: o.powerFloor ?? null, dungeon: o.dungeon ?? 'honko', room: o.room ?? 0, depth: o.depth ?? 0, presence: o.presence ?? 0,
     turn: 0, hp: o.hp ?? guestDef?.hp, maxHp: o.maxHp ?? o.hp ?? guestDef?.hp, guard: 0,
     draw: [], hand: [], discard: [], exhaust: [], destroyed: [], inPlay: [], zones: {},
-    playsLeft: 0, discardsLeft: 0, handSize: play.handSize, maxPlay: o.maxPlay ?? play.maxPlayCards, turnPlays: 0,
+    playsLeft: 0, discardsLeft: 0, handSize: play.handSize, maxPlay: o.maxPlay ?? play.maxPlayCards, maxPlayBase: o.maxPlay ?? play.maxPlayCards, turnPlays: 0,
     enemies: [], seats: (o.seats || []).map((r) => ({ ...r, name: content.regulars?.[r.id]?.name ?? r.id, disabled: false, vars: {} })),
     relics: (o.relics || []).map((r) => ({ ...r, name: content.relics?.[r.id]?.name ?? r.id, vars: {} })),
     items: (o.items || []).slice(),

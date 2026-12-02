@@ -1692,6 +1692,20 @@ group('engine/ に札や敵の個別の処理がない');
   ok(!battleSrc.includes('ENEMY_ACTS') && createVocab().names('act').length === 9, '敵の行動の語彙は battle.js から vocab/ に移った');
 }
 
+// ───── 「最大枚数」：稽古場で出せる枚数が増えても「5枚」系の常連客が壊れない ─────
+{
+  const mod = await import('../engine/vocab/if.js');
+  group('最大枚数');
+  const def = (mod.IF ?? mod.default ?? []).find?.((d) => d.name === '最大枚数');
+  ok(!!def, '条件「最大枚数」がある');
+  if (def) {
+    const sc = (n) => ({ scored: Array.from({ length: n }, () => ({})) });
+    ok(def.test({ sc: sc(6), B: { maxPlayBase: 6 } }, true), '上限6枚で6枚採点 → 満たす');
+    ok(!def.test({ sc: sc(5), B: { maxPlayBase: 6 } }, true), '上限6枚で5枚 → 満たさない');
+    ok(def.test({ sc: sc(5), B: { maxPlayBase: 5, maxPlay: 99 } }, true), '極神で上限が99になっても、元の上限5枚で満たす');
+  }
+}
+
 // ───── 極神札・博打（第2〜4弾） ─────
 {
   const { loadContent: lc, nodeIO: nio } = await import('../engine/content.js');

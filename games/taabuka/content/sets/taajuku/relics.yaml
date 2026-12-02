@@ -107,11 +107,11 @@
 - id: tj_rl_shougiban
   name: 将棋盤
   grade: 上
-  text: 5枚で採点されると倍率＋4
+  text: 出せる最大の枚数で採点されると倍率＋4
   flavor: 駒が一枚足りない。
   fx:
     - when: 出し
-      if: { 採点枚数: 5 }
+      if: { 最大枚数: true }
       do: [ { 倍率: 4 } ]
 
 - id: tj_rl_kakejiku

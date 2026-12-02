@@ -75,6 +75,7 @@ export const IF = [
       });
     } },
   { name: '採点枚数', text: '採点札がちょうどN枚', args: 'int', test: (E, a) => (E.sc?.scored.length ?? 0) === a },
+  { name: '最大枚数', text: '一度に出せる上限の枚数で採点された（稽古場で上限が増えれば、それに合わせて増える。極神の力で増えた分は数えない）', args: 'bool', test: (E, a) => ((E.sc?.scored.length ?? 0) >= maxPlayBase(E.B)) === !!a },
   { name: '手札枚数以下', text: '手札がN枚以下', args: 'int', test: (E, a) => E.B.hand.length <= a },
   { name: '山札枚数以下', text: '山札がN枚以下', args: 'int', test: (E, a) => E.B.draw.length <= a },
   { name: 'このターンの出し', text: 'このターンN回目の出し', args: 'int', test: (E, a) => E.B.turnPlays === a },
@@ -145,3 +146,6 @@ export const UNLOCK = [
   { name: 'achievements', text: '実績を N 個', args: 'int', test: (R, a) => (R.achieved || 0) >= a },
   { name: 'debtFree', text: '借金を返し終えたことがある', args: 'bool', test: (R) => !!R.debtCleared },
 ];
+
+/** 一度に出せる上限の枚数（戦闘の始めの値。極神の「仕様です」などで増えた分は数えない） */
+export function maxPlayBase(B) { return Math.max(1, B?.maxPlayBase ?? B?.maxPlay ?? 5); }
