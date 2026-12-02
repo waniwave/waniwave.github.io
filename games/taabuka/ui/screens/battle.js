@@ -293,7 +293,7 @@ export function battleScreen(o) {
     refs.ops = { dis, ply, end, itm, ain };
     el.append(dis, ply, end, itm, ain);
     for (const a of guestActions(B, env)) {
-      const b = h('button.btn', { type: 'button', onclick: () => doGuest(a) }, [a.label]);
+      const b = h('button.btn.gact', { type: 'button', onclick: () => doGuest(a) }, [a.label]);
       const m = content.vocab.get('mechanic', content.guests[B.guestSwap || B.guest]?.mechanic);
       tip(b, () => `<b>${esc(a.label)}</b><br>${esc(m?.text ?? '')}`);
       el.append(b);

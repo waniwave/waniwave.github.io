@@ -75,6 +75,7 @@ export const LESSONS = [
     when: (s) => s.where === 'dive' && s.D?.phase === 'map',
     steps: [
       { at: 'header.top', text: 'B1は地下1階。「体力」が0になったら倒れる。「宿銭」は潜っている間に稼ぐお金で、行商人で使えて、帰れば宿の財布に入る。\nその下の「気配」は部屋に入るたび溜まり、溜まるほど論客が強くなる（層＝3階ごとに0に戻る）。' },
+      { at: '.gbar', text: 'いちばん下の帯は博打の帯。「欲張り」は脱出せずに下りた階の数だけ育つ倍率で、生きて帰ると宿銭に掛かる。死んだら全部パーよ。\n「天井」は、ミシックが出るまでの残りの枚数。0になれば確定。B16からは極神札の天井も出るわ。' },
       { at: '.map', text: '襖（ふすま）の列。上から1段ずつ1つ開けて進む。戦＝論客、精＝手強い論客、宝＝札、商＝行商人、湯＝ひと休み、謎＝お楽しみ。\n3列進むと「踊り場」。下の「札・懐・品」を押すと、デッキ・拾った物・道具が見られるわ。' },
       { at: doorToTry, text: (s) => (doorToTry(s)?.dataset.kind === '戦い' ? 'まずは「戦」の襖を開けて、論客と一戦交えてみましょう。' : '光っている襖のどれかを開けて、進んでみて。'), do: (s) => s.where === 'battle' || (s.D && s.D.phase !== 'map') || (s.D?.map?.visited?.length ?? 0) > 0 },
     ],
@@ -95,6 +96,7 @@ export const LESSONS = [
         do: (s, m) => !s.B || !!s.B.result || s.qa('section.hand .card.sel').length >= m.need || s.B.turn !== m.turn || s.B.playsLeft < m.plays,
       },
       { at: 'section.calc', if: (s) => s.qa('section.hand .card.sel').length > 0, text: (s) => { const n = calcNums(s); return `計算窓。選ぶだけで見込みが出る。${n ? `いまは 強さ${n.S} × 倍率${n.M} ＝ 論破値${n.V}。` : '強さ × 倍率 ＝ 論破値。'}論破値のぶん主張が減る。\n左は重なったカテゴリと枚数。出す前に、ここで一番大きくなる組み合わせを探すのがコツよ。`; } },
+      { at: 'section.calc .mtr', if: (s) => !!s.q('section.calc .dmeter'), text: '計算窓の下は「式」と「桁メーター」。式には、掛かった物が1項ずつ並ぶ。大きい項ほど字が大きい。\nメーターの赤い棒がこちらの論破値の桁、黒い線が狙った相手の主張の桁。黒い線を越えれば「貫通」、3桁以上越えれば「規格外」よ。' },
       {
         at: 'footer.ops .btn.main', text: 'じゃあ「出す」。狙っている相手に論破値をぶつけるわ。\n相手が何人もいるときは、相手を押して狙いを変えられる。',
         begin: (s) => ({ plays: s.B?.playsLeft ?? 0, turn: s.B?.turn ?? 0 }),
@@ -136,6 +138,7 @@ export const LESSONS = [
     steps: [
       { at: '.panel.reward', text: 'お見事。勝ったら報酬よ。欲しい物を押して、入れ先を選ぶ（いらなければ「見送る」）。\n「デッキへ」なら次の戦いから使える。「懐へ」なら持ち帰るだけの売り物。どちらも生きて帰れば蔵に入る。' },
       { at: 'footer.ops', text: 'デッキに多いカテゴリの札や、2つのカテゴリで橋渡しになる札が狙い目。\nただし懐が重いほど、帰り道の番人が強くなる。欲張りすぎは禁物よ。' },
+      { at: '.pushrow', if: (s) => !!s.q('.pushrow'), text: '何か受け取る前なら「倍プッシュ」もできる。丁（偶数）か半（奇数）に賭けて、当たれば宿銭×2・札が全部1段上のレアリティに。外れたらこの報酬は没収。\n何度でも賭けられるわ。…ほどほどにね。' },
       { at: '.panel.reward .btn.main', text: '選び終わったら「進む」。' },
     ],
   },
@@ -157,7 +160,7 @@ export const LESSONS = [
     id: 'landing',
     when: (s) => s.where === 'dive' && s.D?.phase === 'landing',
     steps: [
-      { at: '.lstat', text: 'ここが踊り場。いちばん大事な場所よ。体力と懐の総額を見て。\n「下りる」と次の階：深いほど手強いけど良い札が出る。層の最後の階（3の倍数）には「層主」。' },
+      { at: '.lstat', text: 'ここが踊り場。いちばん大事な場所よ。体力と懐の総額を見て。\n「下りる」と次の階：深いほど手強いけど良い札が出る。層の最後の階（3の倍数）には「層主」。\n脱出せずに下りるほど「欲張り」の倍率が育つ。深いほど儲かって、深いほど死にやすい。' },
       { at: '.lwarden', text: '「引き返す」なら、帰り道の番人と一戦。勝てば脱出、拾った物はぜんぶあなたの物。\n懐が重いほど番人は強いわ。' },
       { at: '.lchoice', text: (s) => `どっちも押すとすぐ決まるから、よく考えて。\n体力が心もとないなら、帰るのも立派な判断よ。${s.D?.practice ? '\n今回は稽古だから、試しに下りてみるのもいいわね。' : ''}` },
     ],
@@ -217,11 +220,27 @@ export const LESSONS = [
   { id: 'seats', need: ['battle'], when: (s) => s.where === 'battle' && (s.B?.seats?.length ?? 0) > 0 && !s.B?.result, steps: [
     { at: 'section.seats', text: '常連客は席に座って、戦いを手伝ってくれる。\n押すと、何をしてくれるか説明欄に出るわ。' },
   ] },
+  { id: 'allin', need: ['battle'], when: (s) => s.where === 'battle' && (s.B?.turn ?? 1) >= 2 && !!s.q('footer.ops .btn.allin:not([disabled])') && !s.B?.result, steps: [
+    { at: 'footer.ops .btn.allin', text: '「全ツッパ」は戦闘に1回だけの大博打。手札を全部まとめて1回で出して、採点札1枚ごとに×3。\n倒し切れば宿銭×2と札1枚のおまけ。届かなければ、そのターンはもう出せないわ。' },
+  ] },
+  { id: 'kakuhen', need: ['battle'], when: (s) => !!s.q('.gbar .kakuhen'), steps: [
+    { at: '.gbar .kakuhen', text: '確変に入ったわね！ 博打の札やおふざけ札を出すと入ることがあるの。\n確変の間は、出しがときどき×77。戦闘が終わるたびに転落することもあるから、今のうちに稼いで。' },
+  ] },
+  { id: 'kyokushin', need: ['welcome'], when: (s) => !!s.q('.tile.r-極神, .thing.r-極神, .card.r-極神, .prem.god'), steps: [
+    { at: '.tile.r-極神, .thing.r-極神, .card.r-極神, .prem.god', text: '……それ、「極神札」じゃない。ミシックのさらに上、ゲームを壊す札よ。累乗、桁足し、相手を全員帰らせる…なんでもあり。\n潜行中に拾ったなら、帰りなさい。未帰還だと懐の極神札は失うわ。' },
+    { text: '持ち帰ったら稽古場へ。稽古場を改装すると、極神札の「型」を取って、どの札にも宿せる。同じカテゴリの札に宿すと1.5倍。\n型の宿った札は、未帰還でも宿に戻ってくるわ。' },
+  ] },
+  { id: 'kata', need: ['welcome'], when: (s) => s.where === 'fac' && s.qa('h3').some((x) => x.textContent.startsWith('型')), steps: [
+    { at: (s) => s.qa('h3').find((x) => x.textContent.startsWith('型')), text: '稽古場の「型」。持ち帰った極神札の型を取ると、何度でも札に宿せる（宿すたびに宿銭とお土産がかかる。同じ札に重ねるほど高い）。\n型を取っても、極神札そのものは蔵に残るわ。' },
+  ] },
+  { id: 'facTiles', need: ['welcome'], when: (s) => s.where === 'fac' && !!s.q('.fac .tdetail') && !!s.q('.fac .tile:not(.empty)'), steps: [
+    { at: '.fac .tile:not(.empty)', text: '施設の品は四角い格子に並ぶの。押すと下の説明欄に中身が出て、もう一度押すか説明欄のボタンで、買う・選ぶ・世話する。' },
+  ] },
   { id: 'items', need: ['battle'], when: (s) => s.where === 'battle' && (s.B?.items?.length ?? 0) > 0 && !s.B?.result, steps: [
     { at: (s) => opsBtn(s, 4), text: 'お品書き（品）を持ってるわね。\n「品」から使える。たいてい1回きりの道具。議題は、そのカテゴリを番付で1段上げるのよ。' },
   ] },
-  { id: 'guestAct', need: ['battle'], when: (s) => s.where === 'battle' && !!s.q('footer.ops > .btn:nth-child(5)') && !s.B?.result, steps: [
-    { at: (s) => s.q('footer.ops > .btn:nth-child(5)'), text: 'これは、いまの宿泊客だけができること。\n押すと使える。何が起きるかは、手札を選ぶ前に説明欄で確かめて。' },
+  { id: 'guestAct', need: ['battle'], when: (s) => s.where === 'battle' && !!s.q('footer.ops > .btn.gact') && !s.B?.result, steps: [
+    { at: (s) => s.q('footer.ops > .btn.gact'), text: 'これは、いまの宿泊客だけができること。\n押すと使える。何が起きるかは、手札を選ぶ前に説明欄で確かめて。' },
   ] },
   { id: 'stash', need: ['welcome'], when: (s) => s.where === 'stash', steps: [
     { at: '.tabs', text: '蔵よ。上のタブで、札・常連客・品・お土産の棚を切り替えるの。' },

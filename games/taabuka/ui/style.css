@@ -285,7 +285,7 @@ button { font: inherit; color: inherit; }
 .ztop h2 { font-family: var(--mincho); margin: 0; }
 .ztabs .chip { min-height: 36px; }
 .zbody { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
-.zrow { display: grid; grid-template-columns: 7em 1fr auto; gap: 8px; align-items: center; min-height: 44px; border-bottom: 1px solid var(--line); border-left: 4px solid var(--g, transparent); padding-left: 6px; font-size: 14px; }
+.zrow { display: grid; grid-template-columns: 7em 1fr auto; gap: 8px; align-items: center; min-height: 44px; flex-shrink: 0; border-bottom: 1px solid var(--line); border-left: 4px solid var(--g, transparent); padding-left: 6px; font-size: 14px; }
 .zrow .q { color: var(--quiet); }
 .zrow .zset { font-size: 13px; color: var(--acc2); text-align: right; }
 .zrow .kwname { font-family: var(--mincho); font-size: 16px; cursor: help; }
@@ -1159,3 +1159,5 @@ header.top .gbar { flex-basis: 100%; }
   .calc .fml { display: none; }
   .calc { min-height: 48px; }
 }
+/* 縦に並べてスクロールする箱の中身は縮めない（min-height を持つ行が縮んで次の行に重なっていた：図鑑など） */
+.zbody > *, .dive main.dv > *, .innmain > *, .fac main.ibody > * { flex-shrink: 0; }
