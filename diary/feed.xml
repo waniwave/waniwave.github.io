@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>waniwave.com Diary</title>
+    <link>https://waniwave.com/diary/</link>
+    <description>ワニウエイブのダイアリー。不定期。</description>
+    <language>ja</language>
+    <!-- diary:items:start -->
+    <!-- diary:items:end -->
+  </channel>
+</rss>
