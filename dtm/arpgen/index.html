@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>Midwest Arp v4 — エモ/マスロック アルペジオ生成</title>
+<title>Midwest Arp v5 — エモ/マスロック Arp &amp; Riff 生成</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root{
@@ -180,14 +180,36 @@
   .uprog .msg.warn{color:var(--warn)}
   .uprog .ex{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;font-size:11px;color:var(--dim);align-items:center}
   .uprog .ex button{font:11px Consolas,Menlo,monospace;padding:1px 6px}
+  .mode-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:4px 0 8px}
+  .mode-seg button{padding:6px 6px;font-size:12.5px;font-weight:700;background:#16191e;border:1px solid var(--line);color:var(--dim)}
+  .mode-seg button.on{background:#2a2618;border-color:var(--acc);color:var(--acc)}
+  .mode-seg button[data-mode="both"].on{background:#1c2d28;border-color:var(--acc2);color:var(--acc2)}
+  .mode-seg button[data-mode="riff"].on{background:#252038;border-color:var(--exp);color:var(--exp)}
+  .tag.mode-both{border-color:#3d5a50;color:var(--acc2);font-weight:700}
+  .tag.mode-riff{border-color:#534982;color:var(--exp);font-weight:700}
+  .tag.mode-arp{border-color:#5a4d2c;color:var(--acc);font-weight:700}
+  .tag.dev{border-color:#8a4f2d;background:#2b1e16;color:#f3a86b;font-weight:700}
+  .part-mix{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;padding:5px 8px;background:#15181e;border:1px solid var(--line);border-radius:8px;font-size:11.5px}
+  .part-mix .pm-grp{display:inline-flex;align-items:center;gap:3px}
+  .part-mix .pm-lab{font-weight:700;margin-right:2px}
+  .part-mix .pm-lab.arp{color:var(--acc)}
+  .part-mix .pm-lab.riff{color:var(--acc2)}
+  .part-mix button.ms{padding:1px 6px;font-size:11px;font-weight:700;min-width:24px}
+  .part-mix button.ms.mute-on{background:#47221d;border-color:var(--warn);color:#ff9b87}
+  .part-mix button.ms.solo-on{background:#243b33;border-color:var(--acc2);color:var(--acc2)}
+  .part-mix .cp-info{color:var(--dim);margin-left:auto;font-family:Consolas,Menlo,monospace;font-size:11px}
+  .riff-box{margin-top:10px}
+  .riff-box.dimmed{opacity:.58}
+  pre.tab .pt{color:var(--exp);font-weight:700}
+  .midi-grp{display:inline-flex;gap:4px;flex-wrap:wrap}
   @media (max-width:1100px){ .rec-grid{grid-template-columns:1fr} }
   @media (max-width:900px){ main{grid-template-columns:1fr} aside{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)} .metrics{grid-template-columns:repeat(2,1fr)} header .sub{display:none} }
 </style>
 </head>
 <body>
 <header>
-  <h1>Midwest <span>Arp</span> v4</h1>
-  <span class="sub">チューニング×カポ×輪郭・セル遷移で生成し、致命的な違和感を除いて提示。評価はブラウザ内で学習します</span>
+  <h1>Midwest <span>Arp</span> v5</h1>
+  <span class="sub">Arp・Riff・Arp+Riff 同時生成／12構造型×カポ×2周変奏×対位評価。評価はブラウザ内で学習します</span>
   <span class="grow"></span>
   <label class="c" title="再生をループ (L)"><input id="loop" type="checkbox" checked> ループ</label>
   <span class="vol">音量 <input id="vol" type="range" min="0" max="100" value="70"></span>
@@ -197,6 +219,17 @@
 <main>
 <aside>
   <h2 class="step"><b>1</b>生成の設定</h2>
+  <div class="mode-seg" id="modeSeg" role="group" aria-label="生成モード">
+    <button type="button" data-mode="arp">Arpのみ</button>
+    <button type="button" data-mode="riff">Riffのみ</button>
+    <button type="button" data-mode="both" class="on">Arp+Riff</button>
+  </div>
+  <select id="genMode" style="display:none" aria-label="生成モード">
+    <option value="arp">Arpのみ</option>
+    <option value="riff">Riffのみ</option>
+    <option value="both" selected>Arp+Riff</option>
+  </select>
+  <label class="f"><span>フレーズ長</span><select id="cycles"><option value="1" selected>進行 1周</option><option value="2">進行 2周（2周目に変奏）</option></select></label>
   <label class="f"><span>チューニング</span><select id="tuning"></select></label>
   <label class="f" id="customRow" style="display:none"><span>カスタム<small>低→高</small></span><input id="custom" type="text" value="D A D G A D" title="例: D A D G A D / C G D G B E / E2 A2 E3 A3 E4"></label>
 
@@ -248,14 +281,20 @@
     <div class="note" id="genNote">候補 64 個を作り、多様性を含めて上位 8 個を表示</div>
   </div>
 
-  <h2 class="step"><b>2</b>雰囲気 7 軸</h2>
+  <h2 class="step"><b>2</b>雰囲気 7 軸<small style="color:var(--dim);font-weight:400;margin-left:4px">Arp・Riff 共有</small></h2>
   <div class="axes-head"><span id="axesBase">軸を動かすと、生成で実際に何が変わるかが出ます</span><span class="grow"></span><button class="small" id="axReset" title="基準値に戻す（なければ全部 50）">戻す</button></div>
   <div id="axes"></div>
+
+  <div class="riff-box" id="riffBox">
+    <h2 class="step"><b style="background:var(--exp);color:#12101c">3</b>リフ専用 7 軸<small id="riffModeHint" style="color:var(--acc2);font-weight:400;margin-left:4px">有効</small></h2>
+    <div class="axes-head"><span>透明インターロック ⇔ 高速タップ・対位・運指自由度</span><span class="grow"></span><button class="small" id="rfReset" title="リフ軸を初期値に戻す">戻す</button></div>
+    <div id="riffAxes"></div>
+  </div>
 
   <details class="adv" id="presetBox">
     <summary>雰囲気の近道（プリセット） <small style="color:var(--dim);font-weight:400">設定反映のみ</small></summary>
     <div class="in">
-      <div class="msg" style="font-size:11px;color:var(--dim);margin:2px 0 8px">v4 ではプリセットを押しても自動生成しません。設定へ反映してから、カポや軸を調整して「生成して聴く」を押せます。</div>
+      <div class="msg" style="font-size:11px;color:var(--dim);margin:2px 0 8px">プリセットを押しても自動生成しません。設定へ反映してから、モード・カポ・軸を調整して「生成して聴く」を押せます。</div>
       <div class="presets" id="presets"></div>
     </div>
   </details>
@@ -297,8 +336,8 @@
       <label class="f"><span>スライド</span><select id="slideMode"><option value="gliss">半音グリス (どの音源でも可)</option><option value="bend">ピッチベンド (弦ごとch)</option><option value="legato">レガート (着地音のみ)</option></select></label>
       <label class="c"><input id="perStr" type="checkbox"> 弦ごとに MIDI ch を分ける（1弦=ch1）</label>
       <div class="help" style="margin-top:10px">
-        ・MIDI は 1 トラック / 480PPQ、テンポ・拍子入り（実音で出力）。ピッチベンドはベンド幅 ±12 半音（RPN）。<br>
-        ・TAB: カポ相対表記（カポ位置=0）。t=タップ h/p=ハンマリング/プリング / \ =スライド &lt;12&gt;=ナチュラルハーモニクス [17]=人工ハーモニクス x=ミュート
+        ・単体 MIDI は 1 トラック / 480PPQ、Arp+Riff のマルチトラック MIDI は Format 1（Track0:テンポ/拍子, Track1:Arp, Track2:Riff）および別ファイル ZIP の両対応（すべて実音出力）。ピッチベンドは ±12 半音（RPN）。<br>
+        ・TAB: Arp+Riff 時は 2 段表示。カポ相対表記（カポ位置=0）。t=タップ h/p=ハンマリング/プリング / \ =スライド &lt;12&gt;=ナチュラルハーモニクス [17]=人工ハーモニクス x=ミュート
       </div>
       <button class="small" id="resetSettings" style="margin-top:10px">設定を初期値に戻す</button>
     </div>
@@ -336,15 +375,15 @@
 <script>/*@@ENGINE_BEGIN@@*/
 "use strict";
 /* =====================================================================
-   Midwest Arp v4 — 生成エンジン（DOM 非依存。Node でもそのまま動く）
-   v1〜v3 の資産に加え、v4 で以下を実装:
-   - カポタスト（シェイプ空間と実音空間の分離 / シェイプ維持・実音維持 / 0〜7比較 / ハーモニクス相対対応）
-   - 文脈つきコード進行（機能遷移・ループの戻り・ベースライン・開放弦ドローン相性）
-   - 実践セルライブラリ＆セル遷移（文脈タグ・拍子・奏法・前セル終端を条件に選択）
-   - 輪郭テンプレート旋律（ランダムウォーク廃止・ABAB/単調防止・A/A'/Bの意味ある変奏）
-   - 致命的な変さへの歯止め（加重平均前のゲート判定・ペダル系の意図的例外）
-   - 多様性を確保した候補選定（MMR型）
-   - ブラウザ内評価学習（良い / 変[理由3択] / お気に入り）とおすすめ組み合わせ（鉄板/隣接/探索）
+   Midwest Arp v5 — 生成エンジン（Arp + Riff 統合版 / DOM 非依存）
+   v4 の資産（カポ・文脈進行・実践セル・輪郭旋律・欠陥ゲート・MMR選定・評価学習・おすすめ）を完全維持しつつ、v5 で以下を追加:
+   - 生成モード: Arpのみ / Riffのみ / Arp+Riff（同時生成・同一進行/カポ/拍子/雰囲気7軸共有）
+   - フレーズ長: 進行 1周 / 2周（2周目に終端変更・山移動・内声変化・密度変化等の変奏）
+   - Riff 生成: 12種のリファレンス構造型（インターロック/ペダルポイント/グルーピングずれ/ゼクエンツ/タップ・カスケード/コール＆レスポンス/内声移動/オクターブ跳躍/クロマチック接続/ハーモニクス散らし/ストップ＆ゴー/ベースアンカー）＋モチーフセル群＋A/A'/A+/B/C展開
+   - リフ専用7軸（スタイル混合/複雑さ/跳躍/タップ率/反復度/対位/運指の自由度）
+   - 運指自由度（実演奏基準〜逸脱許容）と逸脱表示
+   - Arp+Riff 対位評価（音域分離・隙間埋め・応答・同音衝突回避・低音衝突回避）
+   - マルチトラック MIDI（SMF Format 1）＆別ファイル ZIP・2段 TAB・Riff対応評価学習
    ===================================================================== */
 const PPQ = 480;
 const CAPO_MIN = 0, CAPO_MAX = 7;
@@ -510,6 +549,125 @@ const FORMS = [
   {f:['A','A2','A2','B'], w:[2,2,1.5]},
 ];
 
+const GEN_MODES = ['arp','riff','both'];
+const GEN_MODE_JA = {arp:'Arpのみ', riff:'Riffのみ', both:'Arp+Riff'};
+
+const RIFF_AXES = [
+  {k:'styleMix', lab:'スタイル混合', lo:'透明インターロック', hi:'高速タップ', def:50,
+   desc:'0 で開放弦・余白・インターロック寄り、100 で両手タップ・レガート・ジャズ寄り和声の高速タップ寄りへ連続的に混合します。'},
+  {k:'complex', lab:'複雑さ', lo:'シンプル', hi:'変則・高密度', def:50,
+   desc:'リフの音数・シンコペーション・グルーピング変則度（3+3+2や小節跨ぎの周期ずれ）の強さ。'},
+  {k:'leap', lab:'跳躍', lo:'順次・近接弦', hi:'大跳躍・弦飛び', def:50,
+   desc:'音程の跳躍幅・弦飛び・オクターブ跳躍の出やすさ。'},
+  {k:'tapRate', lab:'タップ率', lo:'ピッキング', hi:'タップ/レガート', def:35,
+   desc:'通常ピッキングとタッピング／レガート（ハンマリング・プリング）の比率。'},
+  {k:'repeat', lab:'反復度', lo:'通過的', hi:'ループ感', def:60,
+   desc:'モチーフのループ反復の強さ。高いほど同じセルを軸にループ感を作り、低いほどゼクエンツや別セルで通過的に展開します。'},
+  {k:'counterpoint', lab:'対位', lo:'寄り添う', hi:'独立', def:50,
+   desc:'Arp+Riff 時の絡み方。0付近=Arpに寄り添う、50付近=隙間を埋める（インターロック）、100付近=独立した対旋律。'},
+  {k:'freedom', lab:'運指の自由度', lo:'実演奏厳守', hi:'逸脱許容', def:20,
+   desc:'基本は実際に弾ける運指を守ります。上げると広いストレッチ・速いポジション移動・大弦飛びを許容し、逸脱が大きい候補には表示を付けます。'},
+];
+const RIFF_DEFAULT = Object.fromEntries(RIFF_AXES.map(a=>[a.k,a.def]));
+function normRiff(rm,P){
+  P=P||{};
+  const o={};
+  for(const a of RIFF_AXES){
+    let v=rm?rm[a.k]:P['rf_'+a.k];
+    if(v==null||v===''||!Number.isFinite(+v)) v=a.def;
+    o[a.k]=clamp(+v,0,100)/100;
+  }
+  return o;
+}
+function cpModeOf(cp){ return cp<0.34?'hug':cp<0.67?'fill':'indep'; }
+function riffMoodText(rm){
+  const R=normRiff(rm);
+  const pct=x=>Math.round(x*100)+'%';
+  const stTxt = R.styleMix<0.3 ? '透明インターロック主体（開放弦・余白・対位）'
+    : R.styleMix>0.7 ? '高速タップ主体（レガート・ジャズ寄り和声・跳躍）'
+    : `混合（透明 ${pct(1-R.styleMix)} / 高速タップ ${pct(R.styleMix)}）`;
+  const cpTxt = R.counterpoint<0.34 ? 'Arpに寄り添う（3度/6度ハモ・アクセント同調）'
+    : R.counterpoint<0.67 ? '隙間を埋める（裏拍インターロック・音域分離・応答）'
+    : '独立対旋律（別グルーピング・反行・独立リズム）';
+  const maxSp = Math.round(4 + R.freedom*3);
+  const frTxt = R.freedom<=0.25 ? `実演奏厳守（目安 ${maxSp}F 以内・無理な移動は除外）`
+    : R.freedom<=0.6 ? `やや自由（最大 ${maxSp}F 付近まで許容・逸脱時は表示）`
+    : `高自由度（最大 ${maxSp}F・速移動/大弦飛び許容・逸脱表示付き）`;
+  return {
+    styleMix: stTxt,
+    complex: `密度目安 ${pct(0.42+0.46*R.complex)}・シンコペーション/変則グルーピング ${pct(R.complex)}`,
+    leap: `平均跳躍バイアス ${pct(R.leap)}・弦飛び/オクターブ志向 ${R.leap>0.65?'強':R.leap<0.35?'弱':'中'}`,
+    tapRate: `ピッキング ${pct(1-R.tapRate)} / タップ・レガート ${pct(R.tapRate)}`,
+    repeat: R.repeat>0.65 ? 'ループ重視（A A A\' B / セル反復強）' : R.repeat<0.35 ? '通過的展開（A A\' B C / ゼクエンツ多め）' : '反復と変奏のバランス（A A\' A+ B）',
+    counterpoint: cpTxt,
+    freedom: frTxt,
+  };
+}
+
+// 12種のリファレンス構造型（固有名詞を出さず構造として一般化）
+const RIFF_ARCHETYPES = {
+  interlock:        {id:'interlock',        lab:'インターロック',     stylePos:0.15, tap:0.20, leap:0.45, complex:0.55, cp:'fill',  pedal:false},
+  pedal_point:      {id:'pedal_point',      lab:'ペダルポイント',     stylePos:0.15, tap:0.20, leap:0.55, complex:0.40, cp:'hug',   pedal:true},
+  polymeter_shift:  {id:'polymeter_shift',  lab:'グルーピングずれ',   stylePos:0.35, tap:0.35, leap:0.50, complex:0.85, cp:'indep', pedal:false},
+  sequence:         {id:'sequence',         lab:'ゼクエンツ',         stylePos:0.72, tap:0.55, leap:0.55, complex:0.60, cp:'indep', pedal:false},
+  tap_cascade:      {id:'tap_cascade',      lab:'タップ・カスケード', stylePos:0.92, tap:0.95, leap:0.70, complex:0.75, cp:'indep', pedal:false},
+  call_response:    {id:'call_response',    lab:'コール＆レスポンス', stylePos:0.28, tap:0.30, leap:0.45, complex:0.50, cp:'fill',  pedal:false},
+  inner_voice:      {id:'inner_voice',      lab:'内声移動',           stylePos:0.25, tap:0.25, leap:0.25, complex:0.45, cp:'hug',   pedal:true},
+  octave_leap:      {id:'octave_leap',      lab:'オクターブ跳躍',     stylePos:0.65, tap:0.45, leap:0.95, complex:0.60, cp:'fill',  pedal:false},
+  chromatic_connect:{id:'chromatic_connect',lab:'クロマチック接続',   stylePos:0.78, tap:0.50, leap:0.35, complex:0.65, cp:'indep', pedal:false},
+  harmonics_scatter:{id:'harmonics_scatter',lab:'ハーモニクス散らし', stylePos:0.32, tap:0.35, leap:0.60, complex:0.45, cp:'fill',  pedal:false},
+  stop_go:          {id:'stop_go',          lab:'ストップ＆ゴー',     stylePos:0.55, tap:0.50, leap:0.60, complex:0.80, cp:'fill',  pedal:false},
+  bass_anchor:      {id:'bass_anchor',      lab:'ベースアンカー',     stylePos:0.28, tap:0.25, leap:0.75, complex:0.50, cp:'hug',   pedal:false},
+};
+const RIFF_ARCH_IDS = Object.keys(RIFF_ARCHETYPES);
+const RIFF_ARCH_JA = Object.fromEntries(RIFF_ARCH_IDS.map(k=>[k,RIFF_ARCHETYPES[k].lab]));
+
+// リフ用モチーフセルライブラリ（輪郭＋リズム配置＋弦の動きをひと組として扱う）
+// slot: 数値(スケール相対度数) / null(休符) / 'P'(開放/ペダル) / 'B'(ベースアンカー) / 'O'(オクターブ上) / 'T'(タップ頂点) / 'H'(ハーモニクス) / 'C'(クロマチック接続)
+const RIFF_CELLS = [
+  // L=2
+  {id:'rf2_sync',  L:2, pat:[0, null],          str:'asc',   arch:['interlock','call_response','stop_go'], stylePos:0.2, leap:0.3, complex:0.4},
+  {id:'rf2_off',   L:2, pat:[null, 2],          str:'skip',  arch:['interlock','call_response'],           stylePos:0.2, leap:0.4, complex:0.6},
+  {id:'rf2_ped',   L:2, pat:['P', 2],           str:'pedal', arch:['pedal_point','inner_voice'],           stylePos:0.2, leap:0.5, complex:0.3},
+  {id:'rf2_oct',   L:2, pat:[0, 'O'],           str:'oct',   arch:['octave_leap','bass_anchor'],           stylePos:0.6, leap:0.9, complex:0.5},
+  {id:'rf2_tap',   L:2, pat:['T', 0],           str:'tap',   arch:['tap_cascade','sequence'],              stylePos:0.9, leap:0.7, complex:0.7},
+  {id:'rf2_chr',   L:2, pat:[1, 'C'],           str:'asc',   arch:['chromatic_connect','sequence'],        stylePos:0.75,leap:0.3, complex:0.6},
+  {id:'rf2_harm',  L:2, pat:[0, 'H'],           str:'harm',  arch:['harmonics_scatter','interlock'],       stylePos:0.3, leap:0.5, complex:0.4},
+  // L=3
+  {id:'rf3_ilock', L:3, pat:[0, null, 2],       str:'skip',  arch:['interlock','call_response'],           stylePos:0.18,leap:0.5, complex:0.55},
+  {id:'rf3_ilock2',L:3, pat:[null, 1, 3],       str:'asc',   arch:['interlock','polymeter_shift'],         stylePos:0.22,leap:0.45,complex:0.7},
+  {id:'rf3_ped1',  L:3, pat:['P', 2, 1],        str:'pedal', arch:['pedal_point','interlock'],             stylePos:0.15,leap:0.55,complex:0.4},
+  {id:'rf3_ped2',  L:3, pat:[2, 'P', 3],        str:'pedal', arch:['pedal_point','polymeter_shift'],       stylePos:0.2, leap:0.6, complex:0.55},
+  {id:'rf3_poly1', L:3, pat:[0, 2, 4],          str:'asc',   arch:['polymeter_shift','sequence'],          stylePos:0.45,leap:0.6, complex:0.8},
+  {id:'rf3_poly2', L:3, pat:[3, 1, 0],          str:'desc',  arch:['polymeter_shift','sequence'],          stylePos:0.5, leap:0.5, complex:0.75},
+  {id:'rf3_seq1',  L:3, pat:[0, 1, 3],          str:'asc',   arch:['sequence','chromatic_connect'],        stylePos:0.7, leap:0.45,complex:0.6},
+  {id:'rf3_seq2',  L:3, pat:[2, 4, 1],          str:'skip',  arch:['sequence','octave_leap'],              stylePos:0.75,leap:0.75,complex:0.7},
+  {id:'rf3_tap1',  L:3, pat:['T', 2, 0],        str:'tap',   arch:['tap_cascade','sequence'],              stylePos:0.92,leap:0.75,complex:0.75},
+  {id:'rf3_tap2',  L:3, pat:[0, 'T', 1],        str:'tap',   arch:['tap_cascade','polymeter_shift'],       stylePos:0.9, leap:0.7, complex:0.8},
+  {id:'rf3_inner', L:3, pat:[0, 1, 'P'],        str:'inner', arch:['inner_voice','pedal_point'],           stylePos:0.25,leap:0.25,complex:0.45},
+  {id:'rf3_oct',   L:3, pat:[0, 'O', 2],        str:'oct',   arch:['octave_leap','bass_anchor'],           stylePos:0.65,leap:0.95,complex:0.65},
+  {id:'rf3_chr',   L:3, pat:[2, 1, 'C'],        str:'desc',  arch:['chromatic_connect','sequence'],        stylePos:0.8, leap:0.35,complex:0.65},
+  {id:'rf3_harm',  L:3, pat:[0, 'H', 2],        str:'harm',  arch:['harmonics_scatter','interlock'],       stylePos:0.32,leap:0.6, complex:0.45},
+  {id:'rf3_stop',  L:3, pat:[0, 2, null],       str:'burst', arch:['stop_go','call_response'],             stylePos:0.5, leap:0.55,complex:0.7},
+  {id:'rf3_bass',  L:3, pat:['B', 3, 2],        str:'anchor',arch:['bass_anchor','pedal_point'],           stylePos:0.28,leap:0.8, complex:0.5},
+  // L=4
+  {id:'rf4_ilock', L:4, pat:[null, 0, null, 2], str:'skip',  arch:['interlock','call_response'],           stylePos:0.15,leap:0.5, complex:0.5},
+  {id:'rf4_ilock2',L:4, pat:[0, null, 2, 1],    str:'asc',   arch:['interlock','harmonics_scatter'],       stylePos:0.22,leap:0.45,complex:0.55},
+  {id:'rf4_ped',   L:4, pat:['P', 2, 'P', 3],   str:'pedal', arch:['pedal_point'],                         stylePos:0.18,leap:0.6, complex:0.45},
+  {id:'rf4_seq1',  L:4, pat:[0, 2, 1, 3],       str:'asc',   arch:['sequence','interlock'],                stylePos:0.65,leap:0.5, complex:0.65},
+  {id:'rf4_seq2',  L:4, pat:[4, 2, 3, 1],       str:'desc',  arch:['sequence','chromatic_connect'],        stylePos:0.72,leap:0.55,complex:0.65},
+  {id:'rf4_tap1',  L:4, pat:['T', 3, 1, 0],     str:'tap',   arch:['tap_cascade'],                         stylePos:0.95,leap:0.75,complex:0.8},
+  {id:'rf4_tap2',  L:4, pat:[0, 2, 'T', 1],     str:'tap',   arch:['tap_cascade','sequence'],              stylePos:0.9, leap:0.8, complex:0.85},
+  {id:'rf4_resp',  L:4, pat:[null, null, 2, 0], str:'desc',  arch:['call_response','stop_go'],             stylePos:0.3, leap:0.4, complex:0.5},
+  {id:'rf4_inner', L:4, pat:[0, 2, 1, 0],       str:'inner', arch:['inner_voice'],                         stylePos:0.25,leap:0.25,complex:0.45},
+  {id:'rf4_oct',   L:4, pat:[0, 'O', 2, 'O'],   str:'oct',   arch:['octave_leap'],                         stylePos:0.68,leap:0.95,complex:0.7},
+  {id:'rf4_chr',   L:4, pat:[0, 2, 1, 'C'],     str:'asc',   arch:['chromatic_connect'],                   stylePos:0.8, leap:0.35,complex:0.7},
+  {id:'rf4_harm',  L:4, pat:[0, 'H', 3, null],  str:'harm',  arch:['harmonics_scatter'],                   stylePos:0.32,leap:0.65,complex:0.45},
+  {id:'rf4_burst', L:4, pat:[0, 2, 4, null],    str:'burst', arch:['stop_go','tap_cascade'],               stylePos:0.62,leap:0.65,complex:0.8},
+  {id:'rf4_bass',  L:4, pat:['B', 3, 2, 4],     str:'anchor',arch:['bass_anchor'],                         stylePos:0.3, leap:0.8, complex:0.55},
+];
+const RIFF_CELL_BY_ID = Object.fromEntries(RIFF_CELLS.map(c=>[c.id,c]));
+
 const BAD_REASONS = [
   {k:'sound', lab:'音が変',     desc:'濁り・不自然な進行・解決の違和感'},
   {k:'play',  lab:'弾きにくい', desc:'ストレッチ・急な移動・無理な弦飛び'},
@@ -523,6 +681,7 @@ const FLAW_JA = {
   abab_osc:'トップ音がABAB往復',
   mono_top:'トップ音の単調な反復',
   unrecovered_leap:'大跳躍の後に解決なし',
+  pair_clash:'ArpとRiffの同音/低音衝突が多い',
 };
 
 /* ============================ 乱数 ============================ */
@@ -1522,8 +1681,11 @@ function resolveParams(P0,r){
   P.capo = clamp(Math.round(+P.capo||0), CAPO_MIN, CAPO_MAX);
   P.capoMode = P.capoMode==='sound'?'sound':'shape';
   P.soundKeyLock = !!P.soundKeyLock;
+  P.genMode = GEN_MODES.includes(P.genMode) ? P.genMode : 'arp';
+  P.cycles = (+P.cycles===2) ? 2 : 1;
   const M=normMood(P.mood,P), X=moodFx(M);
   P.M=M; P.X=X;
+  P.R=normRiff(P.riff,P);
   if(P.meter==='auto') P.meter=wpick(r,METERS,meterWeights(M.odd));
   for(const t of TECHS) P[t]= P.on[t]!==false ? X.tech[t] : 0;
   P.legato = P.on.hammer!==false ? X.tech.legato : 0;
@@ -1921,34 +2083,912 @@ function generate(P0,seed){
     e.dur=Math.max(10,d);
   }
   const totalT=bar*barT;
+  const cycleT=chords.length*P.barsPer*barT;
   const progName=chords.map(c=>c.name).join('  ');
   const shapeProgName=chords.map(c=>c.shapeName).join('  ');
-  const g={P,P0,seed,ev,chords,steps,stepT,barT,totalT,num,den,
-    keyPc:soundKeyPc, shapeKeyPc, capo, capoMode:P.capoMode,
+  let arpCycle2Var=null;
+
+  // 進行 2周目（Arp）: 1周目の RNG を壊さずに別 RNG で意味ある変奏を付加
+  const ARP_C2_JA={cadence_lift:'終端変更', peak_shift:'山移動', inner_swap:'内声変化', density_lift:'密度変化'};
+  if(P.cycles===2 && P.genMode!=='riff'){
+    const r2=mulberry32((seed^0x5f3759df)>>>0);
+    const c2Modes=['cadence_lift','peak_shift','inner_swap','density_lift'];
+    arpCycle2Var=pick(r2,c2Modes);
+    const c1Len=ev.length;
+    const baseCycleBars=chords.length*P.barsPer;
+    const chordStartOf=ci=>ci*P.barsPer*barT;
+    const ev2=[];
+    let changed2=0;
+    for(let i=0;i<c1Len;i++){
+      const e=ev[i];
+      const ci=Math.min(chords.length-1,Math.floor(e.tick/(P.barsPer*barT)));
+      const c=chords[ci];
+      const ne={...e, tick:e.tick+cycleT, gstep:e.gstep+baseCycleBars*steps, chordEnd:e.chordEnd+cycleT};
+      const isLastChord=(ci===chords.length-1);
+      const isTop=(ne.rk===0 && ne.tech!=='mute' && ne.tech!=='harm' && ne.tech!=='aharm');
+      if(isTop && !ne.grace){
+        const s=ne.str;
+        const shiftDeg = arpCycle2Var==='peak_shift' ? (ci===Math.floor(chords.length/2)?1:0)
+          : arpCycle2Var==='cadence_lift' ? (isLastChord?1:0)
+          : (ci%2===1 && r2()<0.45 ? (r2()<0.6?1:-1) : 0);
+        if(shiftDeg!==0){
+          const np=scaleStep(ne.midi,shiftDeg,c.scale);
+          const nf=np-tun[s];
+          const othersFr=c.frets.filter((f,idx)=>idx!==s && f>0);
+          const spanOk=(nf===0 || !othersFr.length || Math.max(...othersFr,nf)-Math.min(...othersFr,nf)<=spanMax);
+          if(nf>=0 && nf<=maxFret+2 && spanOk && (c.tones.has(np%12) || (ne.gstep%2===1 && c.scale.has(np%12)))){
+            ne.fret=nf; ne.midi=np; changed2++;
+          }
+        }
+      }
+      if(arpCycle2Var==='inner_swap' && ne.rk===1 && !ne.grace && ne.tech==='' && r2()<0.35){
+        const snd=c.frets.map((f,s)=>f>=0?s:-1).filter(s=>s>=0);
+        if(snd.length>=3){
+          const altS=snd[Math.max(1,Math.min(snd.length-2, (snd.indexOf(ne.str)+1)%snd.length))];
+          if(altS!==ne.str && c.frets[altS]>=0){
+            ne.str=altS; ne.fret=c.frets[altS]; ne.midi=tun[altS]+ne.fret; changed2++;
+          }
+        }
+      }
+      ev2.push(ne);
+    }
+    // 2周目に変化がまだ入っていない場合、最終コードのトップ音または内声に確実な終端変奏を入れる
+    if(changed2===0 && ev2.length){
+      const lastCi=chords.length-1, c=chords[lastCi];
+      const snd=c.frets.map((f,s)=>f>=0?s:-1).filter(s=>s>=0);
+      for(let i=ev2.length-1;i>=0;i--){
+        const ne=ev2[i];
+        if(ne.tech==='mute'||ne.tech==='harm'||ne.tech==='aharm'||ne.grace) continue;
+        const othersFr=c.frets.filter((f,idx)=>idx!==ne.str && f>0);
+        for(const d of [1,-1,2,-2]){
+          const np=scaleStep(ne.midi,d,c.scale), nf=np-tun[ne.str];
+          const spanOk=(nf===0 || !othersFr.length || Math.max(...othersFr,nf)-Math.min(...othersFr,nf)<=spanMax);
+          if(nf>=0 && nf<=maxFret+2 && spanOk && c.tones.has(np%12)){
+            ne.fret=nf; ne.midi=np; changed2++; break;
+          }
+        }
+        if(changed2>0) break;
+      }
+      if(changed2===0 && snd.length>=2){
+        const ne=ev2[ev2.length-1];
+        const altS=snd.find(s=>s!==ne.str);
+        if(altS!=null){ ne.str=altS; ne.fret=c.frets[altS]; ne.midi=tun[altS]+ne.fret; changed2++; }
+      }
+    }
+    // 密度変化や終端変更の装飾を 2周目後半に追加
+    if((arpCycle2Var==='density_lift' || arpCycle2Var==='cadence_lift') && P.on.hammer!==false){
+      const used2=new Set(ev2.map(e=>e.tick+':'+e.str));
+      const add2=o=>{ const k=o.tick+':'+o.str; if(used2.has(k)) return; used2.add(k); ev2.push(o); };
+      for(let ci=Math.max(0,chords.length-2);ci<chords.length;ci++){
+        const c=chords[ci];
+        const snd=c.frets.map((f,s)=>f>=0?s:-1).filter(s=>s>=0);
+        if(snd.length<2) continue;
+        const sTop=snd[snd.length-1];
+        const bIdx=baseCycleBars+ci*P.barsPer+P.barsPer-1;
+        const stIdx=steps-1;
+        const tk=bIdx*barT+stIdx*stepT;
+        const vf=c.frets[sTop];
+        add2({tick:tk,gstep:bIdx*steps+stIdx,str:sTop,fret:vf,midi:tun[sTop]+vf,vel:88,chordEnd:(bIdx+1)*barT,dur:Math.max(10,stepT),tech:'',rk:0});
+      }
+    }
+    ev.push(...ev2);
+    ev.sort((a,b)=>a.tick-b.tick||a.str-b.str);
+    for(let i=0;i<ev.length;i++){
+      const e=ev[i];
+      let nx=null; for(let k=i+1;k<ev.length;k++) if(ev[k].str===e.str){nx=ev[k];break}
+      const cut=nx?Math.min(nx.tick,e.chordEnd):e.chordEnd;
+      let d=P.ring?cut-e.tick:Math.min(cut-e.tick,Math.round(stepT*0.85));
+      if(e.tech==='mute') d=Math.min(d,40);
+      e.dur=Math.max(10,d);
+    }
+    bar=baseCycleBars*2;
+    barVariants.push(...barVariants.map((v,idx)=>idx===barVariants.length-1?(P.ending?'E':'B'):v+"'"));
+  }
+
+  const finalTotalT=P.cycles===2?cycleT*2:totalT;
+  const baseObj={P,P0,seed,ev,chords,steps,stepT,barT,totalT:finalTotalT,cycleT,cycles:P.cycles,num,den,
+    keyPc:soundKeyPc, shapeKeyPc, capo, capoMode:P.capoMode, genMode:P.genMode, part:'arp',
     tun, shapeTun, T, motif, stats, progLabel, progLock, userInfo,
-    form:barVariants, progName, shapeProgName,
+    form:barVariants, cycle2Var:arpCycle2Var?(ARP_C2_JA[arpCycle2Var]||arpCycle2Var):null, progName, shapeProgName,
     displayProgName: capo>0 ? `${progName} (shape: ${shapeProgName})` : progName,
     romans:chords.map(c=>c.roman).join(' – ')};
-  g.analysis=analyze(g);
-  if(P.progLock && P.progLock.soundSeq){
-    const openTotal=chords.reduce((a,c)=>a+c.frets.filter(f=>f===0).length,0);
-    const frs=chords.flatMap(c=>c.frets.filter(f=>f>0));
-    const avgFret=frs.length?mean(frs):0;
-    const reasons=[];
-    if(subCount>0) reasons.push(`${subCount}コードを代用`);
-    if(bassLostCount>0) reasons.push(`分数ベース${bassLostCount}件省略`);
-    if(g.analysis.m.play<0.65) reasons.push('運指が窮屈');
-    if(avgFret>9) reasons.push(`高ポジション(平均${avgFret.toFixed(1)}F)`);
-    g.capoSoundEval={feasible:subCount===0 && bassLostCount===0 && g.analysis.m.play>=0.65 && avgFret<=9.5,
-      openTotal, avgFret:+avgFret.toFixed(1), subCount, bassLostCount,
-      msg:reasons.length?'無理あり: '+reasons.join('・'):`実音維持OK（開放弦合計${openTotal}本・平均${avgFret.toFixed(1)}F）`};
+
+  const attachSoundEval=(obj)=>{
+    if(P.progLock && P.progLock.soundSeq){
+      const openTotal=chords.reduce((a,c)=>a+c.frets.filter(f=>f===0).length,0);
+      const frs=chords.flatMap(c=>c.frets.filter(f=>f>0));
+      const avgFret=frs.length?mean(frs):0;
+      const reasons=[];
+      if(subCount>0) reasons.push(`${subCount}コードを代用`);
+      if(bassLostCount>0) reasons.push(`分数ベース${bassLostCount}件省略`);
+      if(obj.analysis.m.play<0.65) reasons.push('運指が窮屈');
+      if(avgFret>9) reasons.push(`高ポジション(平均${avgFret.toFixed(1)}F)`);
+      obj.capoSoundEval={feasible:subCount===0 && bassLostCount===0 && obj.analysis.m.play>=0.65 && avgFret<=9.5,
+        openTotal, avgFret:+avgFret.toFixed(1), subCount, bassLostCount,
+        msg:reasons.length?'無理あり: '+reasons.join('・'):`実音維持OK（開放弦合計${openTotal}本・平均${avgFret.toFixed(1)}F）`};
+    }
+    return obj;
+  };
+
+  if(P.genMode==='arp'){
+    baseObj.analysis=analyze(baseObj);
+    return attachSoundEval(baseObj);
   }
-  return g;
+
+  // ---- Riff 単体 または Arp+Riff 同時生成
+  const arpPart = P.genMode==='both' ? (baseObj.analysis=analyze(baseObj), baseObj) : null;
+  const riffPart = generateRiffPart({P,P0,seed,chords,steps,stepT,barT,cycleT,totalT:finalTotalT,cycles:P.cycles,num,den,
+    keyPc:soundKeyPc,shapeKeyPc,capo,tun,shapeTun,T,progLabel,progLock,userInfo,progName,shapeProgName,
+    displayProgName:baseObj.displayProgName,romans:baseObj.romans,arpPart,maxFret});
+
+  if(P.genMode==='riff'){
+    return attachSoundEval(riffPart);
+  }
+
+  // Arp + Riff 統合オブジェクト
+  const combinedEv=[
+    ...arpPart.ev.map(e=>({...e,part:'arp'})),
+    ...riffPart.ev.map(e=>({...e,part:'riff'})),
+  ].sort((a,b)=>a.tick-b.tick||a.str-b.str);
+  const pairAnalysis=combineArpRiffAnalysis(arpPart,riffPart);
+  const bothObj={
+    ...baseObj,
+    genMode:'both', part:'both',
+    ev:combinedEv,
+    arp:arpPart, riff:riffPart,
+    riffMeta:riffPart.riffMeta,
+    fingeringDev:riffPart.fingeringDev,
+    analysis:pairAnalysis,
+  };
+  return attachSoundEval(bothObj);
+}
+
+/* ============================ Riff 生成エンジン（12構造型・モチーフセル・対位・運指自由度） ============================ */
+function pickRiffArchetype(P,hasArp,rr){
+  const R=P.R, M=P.M, cpMode=cpModeOf(R.counterpoint);
+  const ws=RIFF_ARCH_IDS.map(id=>{
+    const a=RIFF_ARCHETYPES[id];
+    let w=1.0;
+    // スタイル混合（透明インターロック 0 ⇔ 高速タップ 1）
+    w*=Math.exp(-Math.abs(a.stylePos-R.styleMix)*2.6);
+    // パラメーター親和性
+    w*=Math.exp(-Math.abs(a.tap-R.tapRate)*1.4);
+    w*=Math.exp(-Math.abs(a.leap-R.leap)*1.3);
+    w*=Math.exp(-Math.abs(a.complex-R.complex)*1.1);
+    // モード＆対位親和性
+    if(hasArp){
+      if(a.cp===cpMode) w*=1.65;
+      if(cpMode==='fill' && (id==='interlock'||id==='call_response')) w*=1.45;
+      if(cpMode==='hug' && (id==='pedal_point'||id==='inner_voice'||id==='bass_anchor')) w*=1.3;
+    } else if(id==='interlock' && R.styleMix<0.35){
+      w*=1.1;
+    }
+    // 雰囲気7軸の反映
+    if(id==='pedal_point'||id==='harmonics_scatter') w*=(0.55+1.1*M.open);
+    if(id==='polymeter_shift'||id==='stop_go') w*=(0.55+1.1*M.odd);
+    if(id==='chromatic_connect'||id==='sequence') w*=(0.65+0.9*M.tension);
+    if(id==='tap_cascade') w*=(0.25+2.0*R.tapRate)*(0.5+R.styleMix);
+    if(id==='octave_leap') w*=(0.35+1.8*R.leap);
+    // 学習重み
+    if(P.learn && P.learn.riffArch && P.learn.riffArch[id]){
+      w*=Math.exp(clamp(P.learn.riffArch[id],-2.5,2.5)*0.45);
+    }
+    return Math.max(0.03,w);
+  });
+  return wpick(rr,RIFF_ARCH_IDS,ws);
+}
+
+function pickRiffCell(L,archId,P,rr,prevCellId){
+  const R=P.R;
+  if(L>4){
+    const a=L===5?pick(rr,[3,2]):L===6?3:4;
+    const c1=pickRiffCell(a,archId,P,rr,prevCellId);
+    const c2=pickRiffCell(L-a,archId,P,rr,c1.id);
+    return {id:c1.id+'+'+c2.id, L, pat:[...c1.pat,...c2.pat], str:c1.str, arch:c1.arch};
+  }
+  const pool=RIFF_CELLS.filter(c=>c.L===L);
+  const ws=pool.map(c=>{
+    let w=c.arch.includes(archId)?4.2:0.65;
+    w*=Math.exp(-Math.abs(c.stylePos-R.styleMix)*1.8);
+    w*=Math.exp(-Math.abs(c.leap-R.leap)*1.1);
+    w*=Math.exp(-Math.abs(c.complex-R.complex)*0.9);
+    if(prevCellId && c.id===prevCellId) w*=(0.35+1.3*R.repeat);
+    if(c.str==='tap') w*=(0.2+1.8*R.tapRate);
+    if(c.str==='harm') w*=(0.35+1.3*P.M.open)*(P.on.harm===false?0.05:1);
+    if(P.learn && P.learn.riffCells && P.learn.riffCells[c.id]){
+      w*=Math.exp(clamp(P.learn.riffCells[c.id],-2.5,2.5)*0.4);
+    }
+    return Math.max(0.04,w);
+  });
+  return wpick(rr,pool,ws);
+}
+
+function buildArpContext(arpPart,totalSteps,barT,stepT,steps){
+  if(!arpPart) return null;
+  const E=arpPart.ev.filter(e=>e.tech!=='mute');
+  const onset=new Uint8Array(totalSteps);
+  const accent=new Uint8Array(totalSteps);
+  const midiAt=new Array(totalSteps).fill(null).map(()=>new Set());
+  const lowAt=new Array(totalSteps).fill(999);
+  const allMidis=[];
+  const heads=new Set(); { let a=0; for(const L of ((arpPart.motif&&arpPart.motif.groups)||[steps])){ heads.add(a); a+=L; } }
+  for(const e of E){
+    if(e.gstep<totalSteps){
+      onset[e.gstep]++;
+      if(heads.has(e.gstep%steps) || e.rk===0) accent[e.gstep]=1;
+    }
+    allMidis.push(e.midi);
+    const s0=Math.max(0,Math.floor(e.tick/stepT));
+    const s1=Math.min(totalSteps-1,Math.floor((e.tick+e.dur-1)/stepT));
+    for(let gs=s0;gs<=s1;gs++){
+      midiAt[gs].add(e.midi);
+      if(e.midi<lowAt[gs]) lowAt[gs]=e.midi;
+    }
+  }
+  const arpDens=onset.reduce((a,v)=>a+(v>0?1:0),0)/Math.max(1,totalSteps);
+  allMidis.sort((a,b)=>a-b);
+  const medMidi=allMidis.length?allMidis[Math.floor(allMidis.length*0.55)]:60;
+  const hiMidi=allMidis.length?allMidis[Math.floor(allMidis.length*0.85)]:68;
+  const nBars=Math.ceil(totalSteps/steps);
+  const barSky=[];
+  for(let b=0;b<nBars;b++){
+    let mx=null;
+    for(let s=0;s<steps;s++){
+      const gs=b*steps+s;
+      if(gs<totalSteps && midiAt[gs].size){
+        for(const m of midiAt[gs]) if(mx==null||m>mx) mx=m;
+      }
+    }
+    barSky.push(mx==null?hiMidi:mx);
+  }
+  return {onset,accent,arpDens,midiAt,lowAt,medMidi,hiMidi,barSky};
+}
+
+function generateRiffPart(ctx){
+  const {P,P0,seed,chords,steps,stepT,barT,cycleT,totalT,cycles,num,den,
+    keyPc,shapeKeyPc,capo,tun,shapeTun,T,progLabel,progLock,userInfo,progName,shapeProgName,
+    displayProgName,romans,arpPart,maxFret}=ctx;
+  const rr=mulberry32(((seed*2654435761)>>>0)^0x9e3779b9);
+  const R=P.R, M=P.M, X=P.X, S=tun.length, half=stepT/2;
+  const nBarsPerCycle=chords.length*P.barsPer;
+  const nBarsTotal=nBarsPerCycle*cycles;
+  const totalSteps=nBarsTotal*steps;
+  const arpCtx=buildArpContext(arpPart,totalSteps,barT,stepT,steps);
+  const cpMode=cpModeOf(R.counterpoint);
+
+  // 1) リファレンス構造型を選択
+  const archId=pickRiffArchetype(P,!!arpPart,rr);
+  const arch=RIFF_ARCHETYPES[archId];
+  const arch2=(R.complex>0.58 || R.repeat<0.42) ? pickRiffArchetype(P,!!arpPart,rr) : null;
+
+  // 2) グルーピング設計（グルーピングずれ・対位独立・複雑さ反映）
+  const riffGroupMode = archId==='polymeter_shift' ? 'three'
+    : P.grouping!=='auto' ? P.grouping
+    : (R.complex>0.65 || M.odd>0.6) ? 'three'
+    : (R.complex<0.3 && M.odd<0.35) ? 'even' : 'auto';
+  const riffGroups=makeGrouping(steps,riffGroupMode,rr,{pThree:clamp(0.2+0.65*Math.max(R.complex,M.odd),0.1,0.85), pRand:clamp(0.05+0.25*R.complex,0.05,0.35)});
+  const polyPeriod = archId==='polymeter_shift' ? (steps%3!==0?3:5) : 0;
+
+  // 3) モチーフセル（A / A2 / A+ / B / C）を構築
+  const buildBarCells=(useArch,prevId)=>{
+    const arr=[]; let pid=prevId||null;
+    riffGroups.forEach((L,gi)=>{
+      const c=pickRiffCell(L,useArch,P,rr,pid);
+      arr.push({L, pat:c.pat.slice(), str:c.str, id:c.id});
+      pid=c.id;
+    });
+    return arr;
+  };
+  const barA=buildBarCells(archId,null);
+  // A2: 終端変更またはリズム微変奏
+  const barA2=barA.map(g=>({...g,pat:g.pat.slice()}));
+  if(barA2.length>=1){
+    const last=barA2[barA2.length-1];
+    const alt=pickRiffCell(last.L,arch2||archId,P,rr,last.id);
+    barA2[barA2.length-1]={L:last.L, pat:alt.pat.slice(), str:alt.str, id:alt.id};
+  }
+  // A+: ゼクエンツ（スケール度数を +1〜+2 移調）
+  const seqShift=M.bright>=0.45?1:-1;
+  const barAp=barA.map(g=>({...g, pat:g.pat.map(v=>typeof v==='number'?v+seqShift:v)}));
+  // B: ターンアラウンド（終端クロマチック接続 or フィル）
+  const barB=barA.map(g=>({...g,pat:g.pat.slice()}));
+  if(barB.length>=1){
+    const last=barB[barB.length-1];
+    const bArch=archId==='chromatic_connect'||R.styleMix>0.55?'chromatic_connect':(arch2||archId);
+    const alt=pickRiffCell(last.L,bArch,P,rr,null);
+    barB[barB.length-1]={L:last.L, pat:alt.pat.slice(), str:alt.str, id:alt.id};
+    if(barB[barB.length-1].pat.length>=2 && (archId==='chromatic_connect' || R.styleMix>0.5)){
+      barB[barB.length-1].pat[barB[barB.length-1].pat.length-1]='C';
+    }
+  }
+  // C: 通過的展開用（反復度が低い時に活躍）
+  const barC=buildBarCells(arch2||pick(rr,['sequence','octave_leap','chromatic_connect','call_response']),null);
+
+  const variants={A:barA, A2:barA2, 'A+':barAp, B:barB, C:barC};
+  const riffForm = R.repeat>=0.65 ? pick(rr,[['A','A','A2','B'],['A','A2','A','B']])
+    : R.repeat>=0.35 ? pick(rr,[['A','A2','A+','B'],['A','B','A2','B']])
+    : pick(rr,[['A','A2','B','C'],['A','A+','C','B']]);
+
+  // 2周目変奏タイプ
+  const cycle2Var = cycles===2 ? pick(rr,['終端変更','山移動','内声変化','密度変化']) : null;
+
+  // 4) 運指自由度に応じた制約パラメータ
+  const freedom=R.freedom;
+  const allowedSpan=Math.round(4 + freedom*3);       // 4F..7F
+  const allowedShift=Math.round(4 + freedom*5);      // 4F..9F
+  const maxRiffFret=Math.min(20, maxFret + Math.round(2 + freedom*4));
+  const targetDensity=clamp(0.40 + 0.35*R.complex + 0.22*(M.density-0.5) + 0.14*R.styleMix, 0.28, 0.92);
+
+  // 5) 音域ターゲット決定（Arpと重なる時は音域分離を意識）
+  const tunLo=tun[0], tunHi=tun[S-1]+14;
+  let baseRegister = Math.round(tun[Math.min(S-1,Math.max(1,S-2))] + (M.bright-0.5)*5 + R.styleMix*3);
+  if(arpCtx){
+    if(cpMode==='fill' || cpMode==='indep'){
+      // Arp が中音域なら上へ、Arp が高めなら中低域（ただし低音濁り域 > 50）へ分離
+      baseRegister = arpCtx.medMidi<=64 ? Math.min(tunHi-4, arpCtx.medMidi+7) : Math.max(54, arpCtx.medMidi-6);
+    } else {
+      // 寄り添うモード: Arpトップ付近の3度/6度帯
+      baseRegister = clamp(arpCtx.hiMidi-3, 55, tunHi-3);
+    }
+  }
+  baseRegister=clamp(baseRegister, tunLo+7, tunHi-5);
+
+  // ペダル弦選択（開放弦でキー/コードと最も相性の良い高音/中音弦）
+  let pedalStr=S-1, bestPedSc=-1e9;
+  for(let s=Math.max(1,S-3);s<S;s++){
+    const opc=tun[s]%12;
+    let sc=0;
+    for(const c of chords){ if(c.tones.has(opc)) sc+=2; else if(c.scale.has(opc)) sc+=0.8; else sc-=2; }
+    if(sc>bestPedSc){ bestPedSc=sc; pedalStr=s; }
+  }
+
+  // 6) イベント生成（グループ＆セル単位で進行 1周/2周を展開）
+  const ev=[], used=new Set();
+  const add=o=>{
+    const k=o.tick+':'+o.str; if(used.has(k)) return null; used.add(k);
+    if(o.midi==null) o.midi=tun[o.str]+o.fret;
+    o.tech=o.tech||''; ev.push(o); return o;
+  };
+  const stats={slide:0,hp:0,harm:0,tap:0,dbl:0,ghost:0};
+  const barVariants=[];
+  let handPos=Math.max(2, Math.min(7, Math.round(baseRegister-tun[Math.min(S-1,S-2)])));
+  let lastNote=null; // {str,fret,midi,gs,tech}
+  const recentLH=[]; // {gs,fret}
+  const prevTops=[];
+  const prevGroupTops=[];
+  let curGroupMax=null;
+
+  // 候補 (str, fret) 探索と運指・対位・開放弦スコア評価
+  const pickFretPos=(targetMidi,chord,nextChord,gs,strong,strMove,preferOpen,allowChromatic)=>{
+    const cands=[];
+    const curOpenM=[]; // 直近で鳴っている開放弦（ドローン濁り評価）
+    for(let k=ev.length-1;k>=0 && k>=ev.length-8;k--){
+      const pe=ev[k];
+      if(pe.fret===0 && pe.gstep>=gs-4 && pe.gstep<gs) curOpenM.push(pe.midi);
+    }
+    const recentFr=recentLH.filter(x=>gs-x.gs<=3).map(x=>x.fret);
+    const arpSet=arpCtx?arpCtx.midiAt[gs]:null;
+    const arpLow=arpCtx?arpCtx.lowAt[gs]:999;
+
+    for(let s=0;s<S;s++){
+      for(let f=0;f<=maxRiffFret;f++){
+        const m=tun[s]+f, pc=m%12;
+        if(Math.abs(m-targetMidi)>9) continue;
+        const isCT=chord.tones.has(pc);
+        const isSc=chord.scale.has(pc);
+        if(!isCT && !isSc && !allowChromatic) continue;
+        // 強拍は原則コードトーン/テンション（回避音を避ける）
+        if(strong && !isCT && !allowChromatic){
+          const isAvoid=!isSc || chord.tones.has((pc+11)%12);
+          if(isAvoid) continue;
+        }
+        let sc=0;
+        // 1) ピッチ目標への近さ
+        sc -= Math.abs(m-targetMidi)*0.85;
+        // 2) 和声適合
+        if(strong){
+          sc += isCT ? 6.0 : (isSc ? 1.5*M.tension : -6.0);
+        } else {
+          sc += isCT ? 2.5 : (isSc ? 1.4 : (allowChromatic?1.6:-4.0));
+        }
+        // 3) 開放弦評価（透明インターロック＆開放弦軸）
+        if(f===0){
+          sc += (1.2 + 2.2*M.open + 1.4*(1-R.styleMix)) * (preferOpen?1.6:1.0);
+        }
+        // 開放弦ドローンとの濁りチェック
+        for(const om of curOpenM){
+          const d=Math.abs(m-om);
+          if(d===1 && Math.min(m,om)<64) sc-=5.5;
+          else if(d===2 && Math.min(m,om)<50) sc-=3.5;
+        }
+        // 4) 運指（freedom に応じて厳格〜許容）
+        if(f>0){
+          if(recentFr.length){
+            const sp=Math.max(...recentFr,f)-Math.min(...recentFr,f);
+            if(sp>allowedSpan) sc -= (sp-allowedSpan)*(freedom<=0.2?10.0:(5.5 - 3.2*freedom));
+            else if(sp>=5) sc -= (sp-4)*(1.4 - 1.1*freedom);
+            else if(freedom>=0.65 && sp>=5 && sp<=allowedSpan) sc += 0.45*freedom;
+          }
+          const shift=Math.abs(f-handPos);
+          if(shift>allowedShift) sc -= (shift-allowedShift)*(freedom<=0.2?5.0:(2.6 - 1.5*freedom));
+          else sc -= shift*(0.24 - 0.16*freedom);
+        }
+        // 弦の動き（セル指定の strMove を反映）
+        if(lastNote){
+          const ds=s-lastNote.str;
+          const ads=Math.abs(ds);
+          const fast=(gs-lastNote.gs)<=1;
+          if(strMove==='skip'||strMove==='oct'){
+            if(ads===2) sc+=1.8; else if(ads===3) sc+=(freedom>0.4?1.2:0.2);
+          } else if(strMove==='asc'){
+            if(ds>0 && ds<=2) sc+=1.2;
+          } else if(strMove==='desc'){
+            if(ds<0 && ds>=-2) sc+=1.2;
+          }
+          // 高速での過度な弦飛びペナルティ（freedomで緩和）
+          if(fast && ads>=3) sc -= (ads-2)*(2.2 - 1.5*freedom);
+          // 同音連続の抑止（ペダル型以外）
+          if(m===lastNote.midi && !arch.pedal && strMove!=='pedal') sc -= 3.2;
+        }
+        // ABAB 往復の抑止（音単位 + グループ頂点単位）
+        if(!arch.pedal && prevTops.length>=3){
+          const L_=prevTops.length;
+          if(m===prevTops[L_-2] && prevTops[L_-1]===prevTops[L_-3] && m!==prevTops[L_-1]) sc-=4.5;
+        }
+        if(!arch.pedal && prevGroupTops.length>=3){
+          const G_=prevGroupTops.length;
+          if(m===prevGroupTops[G_-2] && prevGroupTops[G_-1]===prevGroupTops[G_-3] && m!==prevGroupTops[G_-1]) sc-=6.5;
+        }
+        // 5) Arp との対位（同音衝突回避・低音衝突回避・音域分離）
+        if(arpSet && arpSet.size){
+          if(arpSet.has(m)) sc -= 6.5; // 同音衝突回避
+          for(const am of arpSet){
+            const d=Math.abs(m-am), lo=Math.min(m,am);
+            if(d===1 && lo<62) sc -= 6.5;
+            else if(d===2 && lo<50) sc -= 4.5;
+          }
+          if(arpLow<999 && m<52 && arpLow<52 && Math.abs(m-arpLow)<=4) sc-=4.0;
+        }
+        // コードチェンジ直前の半音接続ボーナス
+        if(allowChromatic && nextChord){
+          const hitsNext=[...nextChord.tones].some(npc=>((pc+1)%12===npc)||((pc+11)%12===npc));
+          if(hitsNext) sc+=3.5;
+        }
+        cands.push({s,f,m,sc});
+      }
+    }
+    if(!cands.length){
+      // フォールバック: コードのボイシング構成音から最も近い音
+      const snd=chord.frets.map((f,s)=>f>=0?{s,f,m:tun[s]+f}:null).filter(Boolean);
+      if(snd.length) return snd.reduce((a,b)=>Math.abs(b.m-targetMidi)<Math.abs(a.m-targetMidi)?b:a);
+      return {s:Math.min(S-1,S-2), f:0, m:tun[Math.min(S-1,S-2)]};
+    }
+    cands.sort((a,b)=>b.sc-a.sc);
+    const top=cands.slice(0,Math.min(3,cands.length));
+    return wpick(rr,top,[5,2,1]);
+  };
+
+  // 小節・グループ走査
+  const contourId=pickContourId(R.styleMix>0.55?'twinkle':'mix',M,rr,P.learn);
+  const contourPts=(CONTOURS[contourId]||CONTOURS.arch).pts;
+  let polyCounter=0;
+
+  for(let cyc=0;cyc<cycles;cyc++){
+    for(let ci=0;ci<chords.length;ci++){
+      const c=chords[ci];
+      const nextC=chords[(ci+1)%chords.length];
+      const chordVoicingMidis=c.frets.map((f,s)=>f>=0?tun[s]+f:null).filter(x=>x!=null).sort((a,b)=>a-b);
+      const chordAnchorMidi=chordVoicingMidis.length
+        ? chordVoicingMidis.reduce((a,b)=>Math.abs(b-baseRegister)<Math.abs(a-baseRegister)?b:a)
+        : baseRegister;
+      // ゼクエンツ・進行間の滑らかなアンカー接続
+      const anchor = (lastNote && Math.abs(chordAnchorMidi-lastNote.midi)>7)
+        ? Math.round((chordAnchorMidi+lastNote.midi)*0.5)
+        : chordAnchorMidi;
+
+      for(let b=0;b<P.barsPer;b++){
+        const barIdx=cyc*nBarsPerCycle + ci*P.barsPer + b;
+        const t0=barIdx*barT;
+        const chordEnd=(cyc*nBarsPerCycle + (ci+1)*P.barsPer)*barT;
+        let vk=riffForm[barIdx%riffForm.length];
+        if(cyc===1){
+          if(cycle2Var==='終端変更' && ci===chords.length-1 && b===P.barsPer-1) vk='B';
+          else if(cycle2Var==='山移動' && ci===Math.floor(chords.length/2)) vk='A+';
+          else if(cycle2Var==='内声変化' && b===P.barsPer-1) vk='C';
+          else if(cycle2Var==='密度変化' && b===0) vk='A2';
+        }
+        if(P.ending && barIdx===nBarsTotal-1) vk='B';
+        barVariants.push(cyc===1?vk+"'":vk);
+        const cells=variants[vk]||variants.A;
+
+        // 2周目の音域/密度シフト
+        const cyc2Shift = (cyc===1 && cycle2Var==='山移動' && ci>=Math.floor(chords.length/2)) ? 2
+          : (cyc===1 && cycle2Var==='終端変更' && ci===chords.length-1) ? 1 : 0;
+
+        let st=0;
+        cells.forEach((cell,gi)=>{
+          const L=cell.L;
+          curGroupMax=null;
+          for(let j=0;j<L && st<steps;j++,st++){
+            const gs=barIdx*steps+st;
+            const tick=t0+st*stepT;
+            const isPolyHead = polyPeriod>0 ? (polyCounter%polyPeriod===0) : (j===0);
+            polyCounter++;
+            const strong=(st===0 || isPolyHead);
+            const isLastStepOfChord=(b===P.barsPer-1 && st>=steps-2);
+            const isLastBarEnd=(P.ending && barIdx===nBarsTotal-1 && st>Math.floor(steps/2));
+            if(isLastBarEnd) continue;
+
+            // スロット決定（グルーピングずれ時はセル内を周期インデックスで引く）
+            let slot = polyPeriod>0 ? cell.pat[(polyCounter-1)%cell.pat.length] : cell.pat[j];
+
+            // 対位調整: 隙間を埋めるモード / コール＆レスポンス / インターロック
+            if(arpCtx){
+              const arpBusy = arpCtx.arpDens>0.82 ? arpCtx.accent[gs]>0 : arpCtx.onset[gs]>0;
+              if(cpMode==='fill' || archId==='interlock'){
+                if(arpBusy && slot!=null && !strong && rr()<0.55*(1-R.complex*0.35)) slot=null;
+                else if(!arpBusy && slot==null && rr()<0.65*targetDensity) slot=(j%2===0?2:0);
+              } else if(archId==='call_response'){
+                // 小節前半を控えめ、後半でArpトップに応答
+                if(st<Math.floor(steps*0.45) && slot!=null && !strong && rr()<0.55) slot=null;
+                else if(st>=Math.floor(steps*0.45) && slot==null && rr()<0.65) slot=(st%2===0?2:1);
+              } else if(cpMode==='hug'){
+                if(arpBusy && slot==null && strong && rr()<0.6) slot=0;
+              }
+            }
+
+            // 密度調整（ストップ＆ゴー・複雑さ・2周目密度変化）
+            const effDens = clamp(targetDensity + (cyc===1 && cycle2Var==='密度変化' ? 0.14 : 0), 0.22, 0.95);
+            if(archId==='stop_go' && gi===cells.length-1 && j>=Math.ceil(L/2)) slot=null;
+            else if(slot!=null && !strong && rr()>(effDens+0.18)) slot=null;
+            else if(slot==null && rr()<(effDens-0.55)) slot=(j%2?1:0);
+
+            if(slot==null) continue;
+
+            // 輪郭バイアス
+            const u=st/Math.max(1,steps-1);
+            const cf=u*(contourPts.length-1), ci0=Math.min(contourPts.length-2,Math.floor(cf));
+            const contDeg=Math.round((contourPts[ci0]+(contourPts[ci0+1]-contourPts[ci0])*(cf-ci0))*(0.6+0.9*M.sing)) + cyc2Shift;
+            const leapScale=0.7+1.1*R.leap;
+            let vel=(st===0?102:isPolyHead?92:76);
+
+            // --- 特殊スロット処理 ---
+            if(slot==='B' || (archId==='bass_anchor' && st===0)){
+              // ベースアンカー: 小節頭にコードのルート低音
+              const bassSnd=c.frets.map((f,s)=>f>=0?{s,f,m:tun[s]+f}:null).filter(Boolean).sort((a,b)=>a.m-b.m);
+              const bp=bassSnd[0]||{s:0,f:0,m:tun[0]};
+              if(add({tick,gstep:gs,str:bp.s,fret:bp.f,midi:bp.m,vel:102,chordEnd,rk:S-1})){
+                lastNote={str:bp.s,fret:bp.f,midi:bp.m,gs,tech:''};
+                if(bp.f>0){ handPos=bp.f; recentLH.push({gs,fret:bp.f}); }
+              }
+              continue;
+            }
+            if(slot==='P' || (archId==='pedal_point' && j===0 && gi>0 && rr()<0.65)){
+              // ペダルポイント: 開放弦/カポ弦のドローンペダル
+              const pm=tun[pedalStr];
+              if(c.scale.has(pm%12) || c.tones.has(pm%12)){
+                if(add({tick,gstep:gs,str:pedalStr,fret:0,midi:pm,vel:vel-4,chordEnd,rk:0})){
+                  lastNote={str:pedalStr,fret:0,midi:pm,gs,tech:''};
+                  prevTops.push(pm);
+                }
+                continue;
+              }
+              slot=0;
+            }
+            if(slot==='H' && P.on.harm!==false){
+              // ハーモニクス散らし（カポ相対 <12>/<7>/<5> または人工倍音）
+              const hs=[S-1,S-2,S-3].filter(s=>s>=0);
+              let placed=false;
+              for(const s of hs){
+                const hOpts=[12,7,5].filter(p=>c.tones.has((tun[s]+HARM[p])%12) || c.scale.has((tun[s]+HARM[p])%12));
+                if(hOpts.length){
+                  const p=pick(rr,hOpts);
+                  if(add({tick,gstep:gs,str:s,fret:p,midi:tun[s]+HARM[p],vel:vel-4,chordEnd,tech:'harm',rk:0})){
+                    stats.harm++; lastNote={str:s,fret:p,midi:tun[s]+HARM[p],gs,tech:'harm'};
+                    prevTops.push(tun[s]+HARM[p]); placed=true; break;
+                  }
+                }
+              }
+              if(placed) continue;
+              slot=2;
+            }
+            if(slot==='T' || (R.tapRate>0.45 && strong && gi>0 && rr()<R.tapRate*0.65)){
+              // タップ・カスケード: 右手タップ頂点 → 同弦レガート下降
+              const sTap=pick(rr,[S-1,Math.max(0,S-2),Math.max(0,S-3)].filter(s=>s>=0));
+              const tapCands=[];
+              for(let f=9;f<=Math.min(19,maxRiffFret+4);f++) if(c.tones.has((tun[sTap]+f)%12)) tapCands.push(f);
+              if(tapCands.length){
+                const tf=pick(rr,tapCands);
+                const tm=tun[sTap]+tf;
+                if(add({tick,gstep:gs,str:sTap,fret:tf,midi:tm,vel:Math.min(114,vel+10),chordEnd,tech:'tap',rh:true,rk:0})){
+                  stats.tap++;
+                  lastNote={str:sTap,fret:tf,midi:tm,gs,tech:'tap'};
+                  prevTops.push(tm);
+                  // タップ→スライド装飾
+                  if(P.on.tapSlide!==false && rr()<R.tapRate*0.45){
+                    const slC=tapCands.filter(f=>Math.abs(f-tf)>=2&&Math.abs(f-tf)<=4);
+                    if(slC.length){
+                      const f2=pick(rr,slC);
+                      add({tick:tick+half,gstep:gs,str:sTap,fret:f2,midi:tun[sTap]+f2,vel:vel,chordEnd,tech:'slide',from:tf,rh:true,rk:0});
+                      stats.slide++;
+                    }
+                  }
+                  continue;
+                }
+              }
+              slot=3;
+            }
+
+            // --- 通常 / オクターブ跳躍 / クロマチック接続 ---
+            let allowChrom=false;
+            let targetMidi;
+            if(slot==='O' && lastNote){
+              // オクターブ跳躍（±12）
+              const up=lastNote.midi+12, dn=lastNote.midi-12;
+              targetMidi = (up<=tunHi-2) ? up : (dn>=tunLo+7 ? dn : lastNote.midi+7);
+            } else if(slot==='C' || (isLastStepOfChord && (archId==='chromatic_connect'||R.styleMix>0.62) && rr()<0.7)){
+              // クロマチック接続: 次コードの3度/7度/ルートへ半音アプローチ
+              const nextCore=(QUAL[nextC.q]?QUAL[nextC.q].ess:[0,4,7]).map(iv=>(nextC.pc+iv)%12);
+              const tgtPc=pick(rr,nextCore);
+              let tgtM=anchor; while(((tgtM%12)+12)%12!==tgtPc) tgtM++;
+              if(tgtM-anchor>6) tgtM-=12;
+              targetMidi = tgtM + (rr()<0.55?-1:1);
+              allowChrom=true;
+            } else {
+              const deg=Math.round(((typeof slot==='number'?slot:0) + contDeg*0.55)*leapScale);
+              targetMidi=scaleStep(anchor, clamp(deg,-5,6), c.scale);
+              // コール＆レスポンス時は Arp スカイラインと反行させる
+              if(arpCtx && archId==='call_response' && st>=Math.floor(steps/2)){
+                const aSky=arpCtx.barSky[barIdx]||65;
+                if(Math.abs(targetMidi-aSky)<=2) targetMidi = aSky>64 ? targetMidi-4 : targetMidi+4;
+              }
+            }
+            targetMidi=clamp(targetMidi, Math.max(tunLo+5, 48), tunHi-2);
+
+            const preferOpen=(archId==='pedal_point'||archId==='interlock'||R.styleMix<0.35);
+            const chosen=pickFretPos(targetMidi, c, nextC, gs, strong, cell.str, preferOpen, allowChrom);
+
+            // テクニック決定（タップ直後のプルオフ / レガート / スライド）
+            let tech='', from=null;
+            if(lastNote && lastNote.str===chosen.s && gs-lastNote.gs<=2 && lastNote.fret!==chosen.f){
+              const df=Math.abs(chosen.f-lastNote.fret);
+              if(lastNote.tech==='tap' && chosen.f<lastNote.fret){
+                tech='p'; stats.hp++;
+              } else if(df<=3 && P.on.hammer!==false && rr()<(0.25+0.55*R.tapRate+0.25*M.flash)){
+                tech=chosen.f>lastNote.fret?'h':'p'; stats.hp++;
+              } else if(df>=2 && df<=5 && chosen.f>0 && lastNote.fret>0 && P.on.slide!==false && rr()<(0.18+0.25*M.flash)){
+                tech='slide'; from=lastNote.fret; stats.slide++;
+              }
+            }
+            if(add({tick,gstep:gs,str:chosen.s,fret:chosen.f,midi:chosen.m,vel,chordEnd,tech,from,rk:0})){
+              lastNote={str:chosen.s,fret:chosen.f,midi:chosen.m,gs,tech};
+              if(chosen.f>0){
+                handPos=Math.round(handPos*0.4+chosen.f*0.6);
+                recentLH.push({gs,fret:chosen.f});
+                if(recentLH.length>12) recentLH.shift();
+              }
+              prevTops.push(chosen.m);
+              if(prevTops.length>16) prevTops.shift();
+              if(curGroupMax==null || chosen.m>curGroupMax) curGroupMax=chosen.m;
+            }
+          }
+          if(curGroupMax!=null){ prevGroupTops.push(curGroupMax); if(prevGroupTops.length>12) prevGroupTops.shift(); }
+        });
+      }
+    }
+  }
+
+  // ---- ヒューマナイズ
+  const h=P.human, jit={};
+  for(const e of ev){
+    e.vel=Math.max(22,Math.min(127,Math.round(e.vel+(rr()*2-1)*10*h)));
+    if(e.tick>0){ if(!(e.gstep in jit)) jit[e.gstep]=Math.round((rr()*2-1)*14*h); e.tick=Math.max(0,e.tick+jit[e.gstep]); }
+  }
+  // ---- 音価計算（透明インターロックはレットリング、高速タップ/ストップ＆ゴーはタイトめ）
+  ev.sort((a,b)=>a.tick-b.tick||a.str-b.str);
+  const letRing = P.ring && archId!=='stop_go' && R.styleMix<0.75;
+  for(let i=0;i<ev.length;i++){
+    const e=ev[i];
+    let nx=null; for(let k=i+1;k<ev.length;k++) if(ev[k].str===e.str){nx=ev[k];break}
+    const cut=nx?Math.min(nx.tick,e.chordEnd):e.chordEnd;
+    const isLeg=nx && nx.tick<e.chordEnd && (['h','p','slide'].includes(nx.tech) || e.tech==='tap');
+    let d;
+    if(isLeg) d=nx.tick-e.tick;
+    else if(letRing && (e.fret===0 || R.styleMix<0.45)) d=Math.min(cut-e.tick, Math.round(stepT*3.5));
+    else d=Math.min(cut-e.tick, Math.round(stepT*(archId==='stop_go'?0.72:0.95)));
+    if(e.tech==='mute') d=Math.min(d,40);
+    e.dur=Math.max(10,d);
+  }
+
+  const riffCellIds=barA.map(g=>g.id);
+  const riffMeta={archId, archLab:RIFF_ARCH_JA[archId], arch2:arch2?RIFF_ARCH_JA[arch2]:null,
+    cellIds:riffCellIds, cycle2Var, cpMode, groups:riffGroups};
+  const riffObj={
+    P,P0,seed,ev,chords,steps,stepT,barT,totalT,cycleT,cycles,num,den,
+    keyPc,shapeKeyPc,capo,capoMode:P.capoMode,genMode:'riff',part:'riff',
+    tun,shapeTun,T,
+    motif:{groups:riffGroups,form:riffForm,contourId,cellIds:riffCellIds,archId},
+    riffMeta, stats, progLabel, progLock, userInfo,
+    form:barVariants, cycle2Var, progName, shapeProgName, displayProgName, romans,
+  };
+  riffObj.analysis=analyzeRiff(riffObj,arpPart);
+  riffObj.fingeringDev=riffObj.analysis.fingeringDev;
+  return riffObj;
+}
+
+/* ============================ Riff 分析・運指逸脱・対位評価 ============================ */
+function analyzeCounterpoint(arpPart,riffPart){
+  const nBars=Math.max(1,Math.round(arpPart.totalT/arpPart.barT));
+  const steps=arpPart.steps, total=nBars*steps, stepT=arpPart.stepT;
+  const aE=arpPart.ev.filter(e=>e.tech!=='mute');
+  const rE=riffPart.ev.filter(e=>e.tech!=='mute');
+  const aOn=new Uint8Array(total), aAcc=new Uint8Array(total), rOn=new Uint8Array(total);
+  const aSnd=new Array(total).fill(null).map(()=>[]);
+  const rSnd=new Array(total).fill(null).map(()=>[]);
+  const aHeads=new Set(); { let a=0; for(const L of ((arpPart.motif&&arpPart.motif.groups)||[steps])){ aHeads.add(a); a+=L; } }
+  for(const e of aE){
+    if(e.gstep<total){ aOn[e.gstep]=1; if(aHeads.has(e.gstep%steps)||e.rk===0) aAcc[e.gstep]=1; }
+    const s0=Math.max(0,Math.floor(e.tick/stepT)), s1=Math.min(total-1,Math.floor((e.tick+e.dur-1)/stepT));
+    for(let s=s0;s<=s1;s++) aSnd[s].push(e.midi);
+  }
+  for(const e of rE){
+    if(e.gstep<total) rOn[e.gstep]=1;
+    const s0=Math.max(0,Math.floor(e.tick/stepT)), s1=Math.min(total-1,Math.floor((e.tick+e.dur-1)/stepT));
+    for(let s=s0;s<=s1;s++) rSnd[s].push(e.midi);
+  }
+  const arpDens=aOn.reduce((a,v)=>a+v,0)/Math.max(1,total);
+  let rSteps=0, unisonHits=0, lowClashHits=0, bothSndSteps=0, gapFills=0, rOnTotal=0, sepSum=0;
+  for(let gs=0;gs<total;gs++){
+    if(rOn[gs]){ rOnTotal++; if(arpDens>0.82 ? !aAcc[gs] : !aOn[gs]) gapFills++; }
+    const A=aSnd[gs], B=rSnd[gs];
+    if(A.length && B.length){
+      bothSndSteps++;
+      let hasUni=false, hasLow=false;
+      for(const am of A) for(const bm of B){
+        const d=Math.abs(am-bm), lo=Math.min(am,bm);
+        if(d===0) hasUni=true;
+        if((d===1 && lo<60) || (d===2 && lo<48)) hasLow=true;
+      }
+      if(hasUni) unisonHits++;
+      if(hasLow) lowClashHits++;
+      sepSum+=Math.abs(mean(A)-mean(B));
+    }
+    if(B.length) rSteps++;
+  }
+  const unisonClashRate=bothSndSteps?unisonHits/bothSndSteps:0;
+  const pairLowClashRate=bothSndSteps?lowClashHits/bothSndSteps:0;
+  const interlockRate=rOnTotal?gapFills/rOnTotal:0;
+  const avgRegSep=bothSndSteps?sepSum/bothSndSteps:6;
+  const registerSep=avgRegSep<2?0.35:avgRegSep<4?0.72:avgRegSep<=14?1.0:0.75;
+  const cpMode=cpModeOf(riffPart.P.R.counterpoint);
+  const targetInterlock=cpMode==='hug'?0.25:cpMode==='fill'?0.65:0.45;
+  const rhythmComp=clamp(1-Math.abs(interlockRate-targetInterlock)*1.3,0.3,1);
+  // トップ旋律の対位（反行・応答）
+  let responseScore=0.8;
+  const aTops=[], rTops=[];
+  for(let b=0;b<nBars;b++){
+    let am=null, rm=null;
+    for(let s=0;s<steps;s++){
+      const gs=b*steps+s;
+      for(const m of aSnd[gs]) if(am==null||m>am) am=m;
+      for(const m of rSnd[gs]) if(rm==null||m>rm) rm=m;
+    }
+    if(am!=null&&rm!=null){ aTops.push(am); rTops.push(rm); }
+  }
+  if(aTops.length>=2){
+    let good=0;
+    for(let i=1;i<aTops.length;i++){
+      const da=Math.sign(aTops[i]-aTops[i-1]), dr=Math.sign(rTops[i]-rTops[i-1]);
+      if(da!==dr) good++;
+    }
+    responseScore=0.55+0.45*(good/(aTops.length-1));
+  }
+  const collisionFree=clamp(1 - unisonClashRate*1.6 - pairLowClashRate*2.6, 0, 1);
+  const score=clamp(0.35*collisionFree + 0.25*registerSep + 0.22*rhythmComp + 0.18*responseScore, 0, 1);
+  return {score, unisonClashRate, pairLowClashRate, interlockRate, avgRegSep:+avgRegSep.toFixed(1), registerSep, rhythmComp, responseScore};
+}
+
+function analyzeRiff(g,arpPart){
+  const base=analyze(g);
+  const R=g.P.R||normRiff(null,g.P);
+  const freedom=R.freedom;
+  const arch=RIFF_ARCHETYPES[g.riffMeta&&g.riffMeta.archId]||RIFF_ARCHETYPES.interlock;
+  // 運指逸脱の詳細計測
+  const E=g.ev.filter(e=>e.tech!=='mute');
+  const nBars=Math.max(1,Math.round(g.totalT/g.barT)), steps=g.steps, total=nBars*steps;
+  const byStep=new Array(total).fill(null).map(()=>[]);
+  for(const e of E) if(e.gstep<total) byStep[e.gstep].push(e);
+  const win=Math.max(2,Math.round(steps/4));
+  const nps=g.P.bpm/60*(g.steps/(g.num*4/g.den));
+  let maxStretch=0, fastShifts=0, wideSkips=0, skipDenom=0, prevPos=null, prevStep=-99;
+  for(let gs=0;gs<total;gs++){
+    const fr=[];
+    for(let k=Math.max(0,gs-win+1);k<=gs;k++) for(const e of byStep[k]) if(e.fret>0 && e.tech!=='tap' && e.tech!=='harm' && !e.rh) fr.push(e.fret);
+    if(fr.length>=2){ const sp=Math.max(...fr)-Math.min(...fr); if(sp>maxStretch) maxStretch=sp; }
+    const here=byStep[gs].filter(e=>e.fret>0&&e.tech!=='tap'&&e.tech!=='harm'&&!e.rh);
+    if(here.length){
+      const pos=Math.min(...here.map(e=>e.fret));
+      if(prevPos!=null && Math.abs(pos-prevPos)>5 && gs-prevStep<=2 && nps>=6) fastShifts++;
+      prevPos=pos; prevStep=gs;
+    }
+    if(gs>0){
+      const a=byStep[gs-1], b=byStep[gs];
+      if(a.length===1 && b.length===1){
+        skipDenom++;
+        if(nps>8 && Math.abs(a[0].str-b[0].str)>=3) wideSkips++;
+      }
+    }
+  }
+  const devReasons=[];
+  if(maxStretch>=6) devReasons.push(`最大${maxStretch}Fストレッチ`);
+  if(fastShifts>=2) devReasons.push(`速移動${fastShifts}回`);
+  if(skipDenom>6 && wideSkips/skipDenom>0.22) devReasons.push('高速大弦飛び');
+  const devLevel=(maxStretch>=7 || fastShifts>=4 || devReasons.length>=2)?2 : devReasons.length?1 : 0;
+  const fingeringDev={level:devLevel, maxStretch, fastShifts, wideSkips, reasons:devReasons,
+    label:devLevel===0?'':`運指逸脱(${devReasons.join('・')})`};
+
+  // 欠陥ゲートの調整: 意図的ペダル例外 & 運指自由度による閾値調整
+  let flaws=(base.flaws||[]).slice();
+  if(arch.pedal){
+    flaws=flaws.filter(f=>f!=='mono_top' && f!=='abab_osc');
+  }
+  if(arch.id==='octave_leap' || R.leap>0.75){
+    flaws=flaws.filter(f=>f!=='unrecovered_leap');
+  }
+  // 運指自由度に応じた unplayable 閾値再評価（高自由度時は逸脱表示で知らせ、ゲートでは許容）
+  flaws=flaws.filter(f=>f!=='unplayable');
+  const stretchLim = freedom<=0.25 ? 6 : freedom<=0.55 ? 7 : freedom<=0.8 ? 9 : 13;
+  const shiftLim = freedom<=0.25 ? 2 : freedom<=0.55 ? 4 : freedom<=0.8 ? 7 : 12;
+  if(maxStretch>=stretchLim || fastShifts>=shiftLim) flaws.push('unplayable');
+
+  // 対位評価（Arp が並走する場合）
+  let cp=null;
+  if(arpPart){
+    cp=analyzeCounterpoint(arpPart,g);
+    if(cp.unisonClashRate>0.28 || cp.pairLowClashRate>0.12) flaws.push('pair_clash');
+  }
+
+  // スコア再計算（対位＆ペダル例外反映）
+  let sc=base.score;
+  if(flaws.length !== (base.flaws||[]).length){
+    const diff=(base.flaws||[]).length - flaws.length;
+    sc=clamp(Math.round(sc * Math.pow(1/0.76, diff)), 0, 100);
+  }
+  if(cp){
+    sc=clamp(Math.round(sc*0.76 + cp.score*100*0.24), 0, 100);
+  }
+  const tags=base.tags.slice();
+  if(g.riffMeta && g.riffMeta.archLab) tags.unshift('型:'+g.riffMeta.archLab);
+  if(arch.pedal && !tags.includes('意図したペダル')) tags.push('意図したペダル');
+  if(cp && cp.score>=0.82) tags.push('対位◎');
+  if(g.cycles===2 && g.cycle2Var) tags.push('2周:'+g.cycle2Var);
+
+  return {...base, score:sc, flaws, tags, cp, fingeringDev};
+}
+
+function combineArpRiffAnalysis(arpPart,riffPart){
+  const a=arpPart.analysis, r=riffPart.analysis, cp=r.cp||analyzeCounterpoint(arpPart,riffPart);
+  const m={};
+  for(const [k] of METRICS) m[k]=+(a.m[k]*0.48 + r.m[k]*0.52).toFixed(3);
+  const flaws=[...new Set([...(a.flaws||[]),...(r.flaws||[])])];
+  let score=Math.round(a.score*0.42 + r.score*0.42 + cp.score*100*0.16);
+  if(flaws.includes('pair_clash')) score=Math.round(score*0.82);
+  score=clamp(score,0,100);
+  const tags=[];
+  if(riffPart.riffMeta && riffPart.riffMeta.archLab) tags.push('Riff:'+riffPart.riffMeta.archLab);
+  if(cp.score>=0.8) tags.push('対位バランス◎');
+  if(cp.interlockRate>=0.45) tags.push('隙間インターロック');
+  if(arpPart.cycles===2) tags.push('2周変奏');
+  for(const t of a.tags) if(tags.length<6 && !tags.includes(t)) tags.push(t);
+  return {score, m, tags, flaws, cp, fingeringDev:r.fingeringDev,
+    arpScore:a.score, riffScore:r.score,
+    diag:{...(r.diag||{}), arpDiag:a.diag, cp},
+    sig:a.sig+'||'+r.sig};
 }
 
 /* ============================ カポ操作（シェイプ維持 / 実音維持 / 0〜7比較） ============================ */
 // シェイプ維持: 押さえ方・相対フレット・TABはそのままで、実音・コード名・再生・MIDIだけ移調
-function applyCapoShape(g,newCapo){
+function shiftPartCapoShape(g,newCapo){
   const capo=clamp(Math.round(+newCapo||0),CAPO_MIN,CAPO_MAX);
   const delta=capo-(g.capo||0);
   const shapeTun=(g.shapeTun||g.T.notes).slice();
@@ -1965,10 +3005,24 @@ function applyCapoShape(g,newCapo){
   const shapeProgName=chords.map(c=>c.shapeName).join('  ');
   const P={...g.P, capo, capoMode:'shape'};
   const P0={...g.P0, capo, capoMode:'shape'};
-  const g2={...g, P, P0, capo, capoMode:'shape', keyPc:soundKeyPc, shapeKeyPc, tun, shapeTun, ev, chords,
+  return {...g, P, P0, capo, capoMode:'shape', keyPc:soundKeyPc, shapeKeyPc, tun, shapeTun, ev, chords,
     progName, shapeProgName, displayProgName:capo>0?`${progName} (shape: ${shapeProgName})`:progName,
     romans:chords.map(c=>c.roman).join(' – '), capoSoundEval:null, _notes:null, __uid:undefined};
-  g2.analysis=analyze(g2);
+}
+function applyCapoShape(g,newCapo){
+  if(g.genMode==='both' && g.arp && g.riff){
+    const arp2=shiftPartCapoShape(g.arp,newCapo); arp2.analysis=analyze(arp2);
+    const riff2=shiftPartCapoShape(g.riff,newCapo); riff2.analysis=analyzeRiff(riff2,arp2); riff2.fingeringDev=riff2.analysis.fingeringDev;
+    const base2=shiftPartCapoShape(g,newCapo);
+    base2.arp=arp2; base2.riff=riff2;
+    base2.ev=[...arp2.ev.map(e=>({...e,part:'arp'})),...riff2.ev.map(e=>({...e,part:'riff'}))].sort((a,b)=>a.tick-b.tick||a.str-b.str);
+    base2.fingeringDev=riff2.fingeringDev;
+    base2.analysis=combineArpRiffAnalysis(arp2,riff2);
+    return base2;
+  }
+  const g2=shiftPartCapoShape(g,newCapo);
+  g2.analysis = g.genMode==='riff' ? analyzeRiff(g2,null) : analyze(g2);
+  if(g.genMode==='riff') g2.fingeringDev=g2.analysis.fingeringDev;
   return g2;
 }
 
@@ -1978,6 +3032,7 @@ function applyCapoSound(g,newCapo){
   const soundSeq=g.chords.map(c=>({pc:c.pc, q:c.q||'maj', bass:c.bass!=null?c.bass:null}));
   const soundKeyPc=g.keyPc;
   const P0={...g.P0, tuning:g.P.tuning, custom:g.P.custom, meter:g.P.meter, bpm:g.P.bpm, style:g.P.style,
+    genMode:g.genMode||g.P.genMode||'arp', cycles:g.cycles||g.P.cycles||1, riff:g.P0.riff||undefined,
     res:g.P.res, barsPer:g.P.barsPer, adv:g.P.adv, capo, capoMode:'sound', soundKeyLock:false, randAll:false,
     key:String((soundKeyPc-capo+12)%12),
     progLock:{soundSeq, soundKeyPc, label:'実音維持: '+g.progName}};
@@ -2043,7 +3098,8 @@ function analyze(g){
   const E=g.ev.filter(e=>e.tech!=='mute');
   const nBars=Math.max(1,Math.round(g.totalT/g.barT)), steps=g.steps, total=nBars*steps;
   const chordSpan=g.P.barsPer*g.barT;
-  const chordIdxAt=gs=>Math.min(g.chords.length-1,Math.floor(gs*g.stepT/chordSpan));
+  const cycleT=g.cycleT||(g.chords.length*chordSpan);
+  const chordIdxAt=gs=>Math.min(g.chords.length-1,Math.floor(((gs*g.stepT)%cycleT)/chordSpan));
   const byStep=new Array(total).fill(null).map(()=>[]);
   for(const e of E) if(e.gstep<total) byStep[e.gstep].push(e);
   for(const lst of byStep) for(const e of lst) e._grace=e.grace || lst.some(x=>x!==e&&x.str===e.str&&x.tick>e.tick);
@@ -2161,10 +3217,14 @@ function analyze(g){
   }
   // 各コードの性格音（3度・sus・b5等）が実際に鳴っているか
   let chordIdOk=0;
+  const nCyc=g.cycles||1;
+  const barsPerCyc=g.chords.length*g.P.barsPer;
   g.chords.forEach((c,ci)=>{
-    const s0=ci*g.P.barsPer*steps, s1=(ci+1)*g.P.barsPer*steps;
     const playedPcs=new Set();
-    for(let gs=s0;gs<s1&&gs<total;gs++) for(const e of byStep[gs]) playedPcs.add(e.midi%12);
+    for(let cy=0;cy<nCyc;cy++){
+      const s0=(cy*barsPerCyc+ci*g.P.barsPer)*steps, s1=(cy*barsPerCyc+(ci+1)*g.P.barsPer)*steps;
+      for(let gs=s0;gs<s1&&gs<total;gs++) for(const e of byStep[gs]) playedPcs.add(e.midi%12);
+    }
     const Q=c.q&&QUAL[c.q];
     if(!Q||!Q.id||!Q.id.length){ chordIdOk++; return; }
     const idPcs=Q.id.map(iv=>(c.pc+iv)%12);
@@ -2326,6 +3386,11 @@ function candSimilarity(a,b){
   const cellSim=(ca.size||cb.size)?ci/(ca.size+cb.size-ci):0;
   // 4) グルーピング
   const gSim=(a.motif.groups||[]).join(',')===(b.motif.groups||[]).join(',')?1:0;
+  // 5) Riff 構造型の類似度
+  if(a.riffMeta && b.riffMeta){
+    const archSim = a.riffMeta.archId===b.riffMeta.archId ? 1 : 0;
+    return 0.30*pSim + 0.18*cSim + 0.22*cellSim + 0.10*gSim + 0.20*archSim;
+  }
   return 0.35*pSim + 0.25*cSim + 0.25*cellSim + 0.15*gSim;
 }
 
@@ -2369,31 +3434,40 @@ function generateBest(P,baseSeed,want,factor){
   return {top:selectTop(cands,want),cands};
 }
 
-/* ============================ ユーザー評価からのブラウザ内学習 ============================ */
+/* ============================ ユーザー評価からのブラウザ内学習（v5: Arp + Riff対応） ============================ */
 function createLearnState(){
-  return {v:4, good:0, bad:0, favBoosts:0, cells:{}, cellTrans:{}, contours:{}, progTrans:{}, combos:{}, reasons:{sound:0,play:0,mono:0}, history:{}};
+  return {v:5, good:0, bad:0, favBoosts:0, cells:{}, cellTrans:{}, contours:{}, progTrans:{}, combos:{},
+    riffCells:{}, riffArch:{}, cpPref:{},
+    reasons:{sound:0,play:0,mono:0}, history:{}};
 }
 function normLearn(L){
   const b=createLearnState();
   if(!L||typeof L!=='object') return b;
   return {
-    v:4, good:+L.good||0, bad:+L.bad||0, favBoosts:+L.favBoosts||0,
+    v:5, good:+L.good||0, bad:+L.bad||0, favBoosts:+L.favBoosts||0,
     cells:{...(L.cells||{})}, cellTrans:{...(L.cellTrans||{})}, contours:{...(L.contours||{})},
     progTrans:{...(L.progTrans||{})}, combos:{...(L.combos||{})},
+    riffCells:{...(L.riffCells||{})}, riffArch:{...(L.riffArch||{})}, cpPref:{...(L.cpPref||{})},
     reasons:{sound:+(L.reasons&&L.reasons.sound)||0, play:+(L.reasons&&L.reasons.play)||0, mono:+(L.reasons&&L.reasons.mono)||0},
     history:{...(L.history||{})},
   };
 }
 function extractFeatures(g){
-  const cells=(g.motif&&g.motif.cellIds)||[];
+  const arpRef = g.genMode==='both' && g.arp ? g.arp : (g.genMode==='riff' ? null : g);
+  const riffRef = g.genMode==='both' && g.riff ? g.riff : (g.genMode==='riff' ? g : null);
+  const cells=(arpRef&&arpRef.motif&&arpRef.motif.cellIds)||[];
   const cellTrans=[];
   for(let i=1;i<cells.length;i++) cellTrans.push(cells[i-1]+'>'+cells[i]);
   const progTrans=[];
   for(let i=1;i<g.chords.length;i++) progTrans.push(g.chords[i-1].deg+'>'+g.chords[i].deg);
   const comboKey=`${g.P.tuning}|${g.capo||0}|${g.P.style}`;
   const contourId=(g.motif&&g.motif.contourId)||'arch';
-  const itemKey=`${g.seed}|${g.P.tuning}|${g.capo||0}|${g.P.style}|${g.progName}`;
-  return {cells,cellTrans,progTrans,comboKey,contourId,itemKey};
+  const riffCells=(riffRef&&riffRef.riffMeta&&riffRef.riffMeta.cellIds)||[];
+  const riffArch=(riffRef&&riffRef.riffMeta&&riffRef.riffMeta.archId)||null;
+  const cpMode=(riffRef&&riffRef.riffMeta&&riffRef.riffMeta.cpMode)||null;
+  const modeTag=g.genMode&&g.genMode!=='arp'?('|'+g.genMode):'';
+  const itemKey=`${g.seed}|${g.P.tuning}|${g.capo||0}|${g.P.style}${modeTag}|${g.progName}`;
+  return {cells,cellTrans,progTrans,comboKey,contourId,riffCells,riffArch,cpMode,itemKey};
 }
 function bumpMap(map,key,delta){
   if(!key) return;
@@ -2414,6 +3488,9 @@ function applyWeightDelta(L,feat,sign,kind,reason){
   bumpMap(L.contours,feat.contourId,d*mCont);
   for(const p of new Set(feat.progTrans)) bumpMap(L.progTrans,p,d*mProg);
   bumpMap(L.combos,feat.comboKey,d*mComb);
+  for(const rc of new Set(feat.riffCells||[])) bumpMap(L.riffCells,rc,d*mCell);
+  if(feat.riffArch) bumpMap(L.riffArch,feat.riffArch,d*mCont);
+  if(feat.cpMode) bumpMap(L.cpPref,feat.cpMode,d*mComb);
 }
 // rating: 'good' | 'bad' | 'fav' | null（解除）
 function applyFeedback(learn,g,rating,reason){
@@ -2457,6 +3534,9 @@ function learnScoreBias(learn,g){
   if(learn.contours) s+=(learn.contours[feat.contourId]||0)*1.8;
   if(feat.progTrans.length && learn.progTrans) s+=mean(feat.progTrans.map(p=>learn.progTrans[p]||0))*1.5;
   if(learn.combos) s+=(learn.combos[feat.comboKey]||0)*1.6;
+  if(feat.riffCells && feat.riffCells.length && learn.riffCells) s+=mean(feat.riffCells.map(c=>learn.riffCells[c]||0))*1.6;
+  if(feat.riffArch && learn.riffArch) s+=(learn.riffArch[feat.riffArch]||0)*1.8;
+  if(feat.cpMode && learn.cpPref) s+=(learn.cpPref[feat.cpMode]||0)*1.1;
   return clamp(s,-6,6);
 }
 
@@ -2492,9 +3572,11 @@ function formatComboTitle(c){
   const tn=T.name.split('（')[0].split(' (')[0];
   return `${tn} · Capo ${c.capo||0}（実音${spell(sk,sk)}）· ${c.meter} · ${STYLE_SHORT[c.style]||c.style}`;
 }
-function toComboSet(c){
+function toComboSet(c,cur){
   const s={tuning:c.tuning, capo:c.capo||0, capoMode:'shape', soundKeyLock:false, key:'auto',
     meter:c.meter, style:c.style, prog:c.prog||'r:diatonic', bpm:c.bpm||132, adv:c.adv!=null?c.adv:1, randAll:false};
+  if(cur && GEN_MODES.includes(cur.genMode)) s.genMode=cur.genMode;
+  if(cur && (+cur.cycles===1||+cur.cycles===2)) s.cycles=String(cur.cycles);
   for(const a of AXES) s['ax_'+a.k]=c.ax&&c.ax[a.k]!=null?c.ax[a.k]:50;
   return s;
 }
@@ -2572,19 +3654,20 @@ function recommendCombos(ctx){
   const expReason = `今の設定とは違う${eT.grp}（${eT.name.split('（')[0]}）×Capo ${ePick.capo}（実音${eSoundKey}）。${ePick.meter}のグルーピングと${STYLE_SHORT[ePick.style]}で普段と異なるボイシング帯域を探れます。`;
 
   return [
-    {tier:'solid',    badge:'鉄板', title:formatComboTitle(sPick.c), reason:solidReason, set:toComboSet(sPick.c)},
-    {tier:'adjacent', badge:'隣接', title:formatComboTitle(adjC),    reason:adjReason,   set:toComboSet(adjC)},
-    {tier:'explore',  badge:'探索', title:formatComboTitle(ePick),   reason:expReason,   set:toComboSet(ePick)},
+    {tier:'solid',    badge:'鉄板', title:formatComboTitle(sPick.c), reason:solidReason, set:toComboSet(sPick.c,cur)},
+    {tier:'adjacent', badge:'隣接', title:formatComboTitle(adjC),    reason:adjReason,   set:toComboSet(adjC,cur)},
+    {tier:'explore',  badge:'探索', title:formatComboTitle(ePick),   reason:expReason,   set:toComboSet(ePick,cur)},
   ];
 }
 
 /* ============================ ノート化（スライド処理） ============================ */
-function toNotes(g){
+function toNotes(g,chOffset){
+  const off=chOffset||0;
   const mode=g.P.slideMode||'gliss', perStr=mode==='bend'||g.P.perStr, S=g.tun.length;
   const notes=[], last={};
   const span=Math.min(g.stepT*0.3,80);
   for(const e of g.ev){
-    const ch=perStr?Math.min(15,S-1-e.str):0;
+    const ch=perStr?Math.min(15,off+(S-1-e.str)):Math.min(15,off);
     const prev=last[e.str];
     if(e.tech==='slide' && prev && prev.end>=e.tick-2){
       if(mode==='bend' && Math.abs(e.midi-prev.m)<=12){
@@ -2616,10 +3699,14 @@ function toNotes(g){
   return {notes:keep,perStr,bend:mode==='bend'};
 }
 
-/* ============================ MIDI ============================ */
+/* ============================ MIDI（単体 SMF0 / マルチトラック SMF1 / 別ファイルZIP） ============================ */
 function vlq(n){const b=[n&0x7f];while(n>>=7)b.unshift((n&0x7f)|0x80);return b}
-function toMidi(g,name){
-  const {notes,bend}=toNotes(g);
+function buildTrackChunk(tr){
+  const len=tr.length;
+  return [0x4d,0x54,0x72,0x6b,(len>>>24)&255,(len>>16)&255,(len>>8)&255,len&255,...tr];
+}
+function encodeNoteEvents(g,chOffset){
+  const {notes,bend}=toNotes(g,chOffset||0);
   const evs=[];
   const chans=[...new Set(notes.map(n=>n.ch))];
   if(bend) for(const ch of chans){
@@ -2641,19 +3728,65 @@ function toMidi(g,name){
   const endT=Math.max(g.totalT,...notes.map(n=>n.end));
   for(const ch in dirty) if(dirty[ch]) evs.push({t:endT,o:2,d:pb(+ch,0)});
   evs.sort((a,b)=>a.t-b.t||a.o-b.o);
+  return {evs,endT};
+}
+function toMidi(g,name){
+  const part=(g.genMode==='both' && g.arp)?g.arp:g;
+  const {evs,endT}=encodeNoteEvents(part,0);
   const tr=[];
-  const fullName=(g.capo>0 && !String(name).includes('Capo')) ? `${name} (Capo ${g.capo})` : name;
+  const fullName=(part.capo>0 && !String(name).includes('Capo')) ? `${name} (Capo ${part.capo})` : name;
   const nm=[...new TextEncoder().encode(fullName)];
   tr.push(0,0xff,0x03,...vlq(nm.length),...nm);
-  const us=Math.round(60000000/g.P.bpm);
+  const us=Math.round(60000000/part.P.bpm);
   tr.push(0,0xff,0x51,3,(us>>16)&255,(us>>8)&255,us&255);
-  tr.push(0,0xff,0x58,4,g.num,Math.log2(g.den),24,8);
+  tr.push(0,0xff,0x58,4,part.num,Math.log2(part.den),24,8);
   let prev=0;
   for(const e of evs){tr.push(...vlq(e.t-prev),...e.d);prev=e.t}
   tr.push(...vlq(Math.max(0,endT-prev)),0xff,0x2f,0);
-  const len=tr.length;
-  return new Uint8Array([0x4d,0x54,0x68,0x64,0,0,0,6,0,0,0,1,(PPQ>>8)&255,PPQ&255,
-    0x4d,0x54,0x72,0x6b,(len>>>24)&255,(len>>16)&255,(len>>8)&255,len&255,...tr]);
+  return new Uint8Array([0x4d,0x54,0x68,0x64,0,0,0,6,0,0,0,1,(PPQ>>8)&255,PPQ&255,...buildTrackChunk(tr)]);
+}
+// SMF Format 1 マルチトラック MIDI（Track 0: テンポ/拍子, Track 1: Guitar 1 Arp, Track 2: Guitar 2 Riff）
+function toMultiMidi(g,name){
+  if(g.genMode!=='both' || !g.arp || !g.riff) return toMidi(g,name);
+  const fullName=(g.capo>0 && !String(name).includes('Capo')) ? `${name} (Capo ${g.capo})` : name;
+  const enc=s=>[...new TextEncoder().encode(s)];
+  // Track 0: Conductor（テンポ・拍子）
+  const t0=[];
+  const nm0=enc(fullName);
+  t0.push(0,0xff,0x03,...vlq(nm0.length),...nm0);
+  const us=Math.round(60000000/g.P.bpm);
+  t0.push(0,0xff,0x51,3,(us>>16)&255,(us>>8)&255,us&255);
+  t0.push(0,0xff,0x58,4,g.num,Math.log2(g.den),24,8);
+  t0.push(0,0xff,0x2f,0);
+
+  const makePartTrack=(part,trName,chOff)=>{
+    const {evs,endT}=encodeNoteEvents(part,chOff);
+    const tr=[];
+    const nm=enc(trName);
+    tr.push(0,0xff,0x03,...vlq(nm.length),...nm);
+    let prev=0;
+    for(const e of evs){ tr.push(...vlq(e.t-prev),...e.d); prev=e.t; }
+    tr.push(...vlq(Math.max(0,endT-prev)),0xff,0x2f,0);
+    return tr;
+  };
+  const perStr=(g.P.slideMode==='bend'||g.P.perStr);
+  const riffChOff=perStr?Math.min(8,g.tun.length):1;
+  const t1=makePartTrack(g.arp,`Guitar 1 Arp${g.capo>0?' (Capo '+g.capo+')':''}`,0);
+  const t2=makePartTrack(g.riff,`Guitar 2 Riff${g.capo>0?' (Capo '+g.capo+')':''}`,riffChOff);
+  return new Uint8Array([
+    0x4d,0x54,0x68,0x64,0,0,0,6,0,1,0,3,(PPQ>>8)&255,PPQ&255,
+    ...buildTrackChunk(t0),...buildTrackChunk(t1),...buildTrackChunk(t2),
+  ]);
+}
+function makeBothZipBytes(g,baseName){
+  const files=[];
+  if(g.genMode==='both' && g.arp && g.riff){
+    files.push({name:baseName+'_arp.mid', data:toMidi(g.arp,baseName+' Arp')});
+    files.push({name:baseName+'_riff.mid', data:toMidi(g.riff,baseName+' Riff')});
+  } else {
+    files.push({name:baseName+'.mid', data:toMidi(g,baseName)});
+  }
+  return makeZipBytes(files);
 }
 
 /* ============================ ZIP (無圧縮) ============================ */
@@ -2676,11 +3809,23 @@ function makeZipBytes(files){
   return out;
 }
 
-/* ============================ TAB（カポ相対表記・Capo n 明記） ============================ */
+/* ============================ TAB（カポ相対表記・Capo n 明記・Arp+Riff 2段対応） ============================ */
 function tok(e,prev){
   const core = e.tech==='harm'?'<'+e.fret+'>': e.tech==='aharm'?'['+(e.fret+12)+']': e.tech==='mute'?'x': e.tech==='tap'?'t'+e.fret: String(e.fret);
   const sl = ()=> (e.from!=null? (e.fret>e.from?'/':'\\') : prev? (e.fret>prev.fret?'/':'\\') : '/');
   return (e.tech==='h'||e.tech==='p'?e.tech: e.tech==='slide'?sl():'')+core;
+}
+function buildTabGrid(evList,S,totalSteps){
+  const cells=new Array(totalSteps).fill(null).map(()=>new Array(S).fill(null));
+  const by={};
+  for(const e of evList){ if(e.gstep>=totalSteps) continue; const k=e.gstep+':'+e.str; (by[k]=by[k]||[]).push(e) }
+  let cw=2;
+  for(const k in by){
+    const list=by[k].sort((a,b)=>a.tick-b.tick);
+    const txt=list.map((e,i)=>tok(e,list[i-1])).join('');
+    const [gs,s]=k.split(':').map(Number); cells[gs][s]=txt; cw=Math.max(cw,txt.length+1);
+  }
+  return {cells,cw};
 }
 function tabModel(g){
   const S=g.tun.length;
@@ -2688,65 +3833,91 @@ function tabModel(g){
   const shapeTun=g.shapeTun||g.tun;
   const SN=shapeTun.map(m=>NOTE[m%12]);
   const nBars=Math.round(g.totalT/g.barT), totalSteps=nBars*g.steps;
-  const cells=new Array(totalSteps).fill(null).map(()=>new Array(S).fill(null));
-  const by={};
-  for(const e of g.ev){ if(e.gstep>=totalSteps) continue; const k=e.gstep+':'+e.str; (by[k]=by[k]||[]).push(e) }
-  let cw=2;
-  for(const k in by){
-    const list=by[k].sort((a,b)=>a.tick-b.tick);
-    const txt=list.map((e,i)=>tok(e,list[i-1])).join('');
-    const [gs,s]=k.split(':').map(Number); cells[gs][s]=txt; cw=Math.max(cw,txt.length+1);
+  const isBoth=(g.genMode==='both' && g.arp && g.riff);
+  const gA=buildTabGrid(isBoth?g.arp.ev:g.ev, S, totalSteps);
+  const gR=isBoth?buildTabGrid(g.riff.ev, S, totalSteps):null;
+  const cw=isBoth?Math.max(gA.cw,gR.cw):gA.cw;
+  const barsPerLine=Math.max(1,Math.floor(92/(g.steps*cw+1)));
+  const barChord={};
+  const nCyc=g.cycles||1;
+  const barsPerCyc=g.chords.length*g.P.barsPer;
+  for(let cy=0;cy<nCyc;cy++){
+    let b=cy*barsPerCyc;
+    g.chords.forEach((c,ci)=>{
+      const base=capo>0&&c.shapeName!==c.name?`${c.name}(${c.shapeName})`:c.name;
+      barChord[b]=(cy===1&&ci===0?'[2周目] ':'')+base;
+      b+=g.P.barsPer;
+    });
   }
-  const barsPerLine=Math.max(1,Math.floor(96/(g.steps*cw+1)));
-  const barChord={}; let b=0;
-  g.chords.forEach(c=>{ barChord[b]=capo>0&&c.shapeName!==c.name?`${c.name}(${c.shapeName})`:c.name; b+=g.P.barsPer; });
+  const makeRows=(cells,prefix)=>{
+    const rows=[];
+    for(let s=S-1;s>=0;s--){
+      const row=[prefix+SN[s].padEnd(2)+'|'];
+      rows.push({s,row});
+    }
+    return rows;
+  };
   const lines=[];
   for(let b0=0;b0<nBars;b0+=barsPerLine){
     const b1=Math.min(nBars,b0+barsPerLine);
-    let top='   ';
+    const pad=isBoth?'     ':'   ';
+    let top=pad;
     for(let bb=b0;bb<b1;bb++){const nmc=barChord[bb]||'';top+=(nmc+' '.repeat(g.steps*cw+1)).slice(0,g.steps*cw+1)}
-    const rows=[];
-    for(let s=S-1;s>=0;s--){
-      const row=[SN[s].padEnd(2)+'|'];
-      for(let bb=b0;bb<b1;bb++){
-        for(let st=0;st<g.steps;st++){const gs=bb*g.steps+st, v=cells[gs][s]; row.push({gs,txt: v==null ? '-'.repeat(cw) : ('-'.repeat(cw)+v).slice(-cw)})}
-        row.push('|');
+    const fillRows=(cells,tag)=>{
+      const rows=[];
+      if(tag) rows.push([tag]);
+      for(let s=S-1;s>=0;s--){
+        const row=[(isBoth?'  ':'')+SN[s].padEnd(2)+'|'];
+        for(let bb=b0;bb<b1;bb++){
+          for(let st=0;st<g.steps;st++){const gs=bb*g.steps+st, v=cells[gs][s]; row.push({gs,txt: v==null ? '-'.repeat(cw) : ('-'.repeat(cw)+v).slice(-cw)})}
+          row.push('|');
+        }
+        rows.push(row);
       }
-      rows.push(row);
-    }
+      return rows;
+    };
+    const rows=isBoth
+      ? [...fillRows(gA.cells,'[Guitar 1: Arp]'), ...fillRows(gR.cells,'[Guitar 2: Riff]')]
+      : fillRows(gA.cells,null);
     lines.push({cn:top.trimEnd(),rows,b0,b1});
   }
+  const modeLab=GEN_MODE_JA[g.genMode||'arp'];
+  const cycLab=(g.cycles||1)===2?' / 進行2周':'';
   const header = capo>0
-    ? `Capo ${capo}（相対フレット表記: カポ位置=0 / 実音Key ${spell(g.keyPc,g.keyPc)}, shape Key ${spell(g.shapeKeyPc,g.shapeKeyPc)} / 開放弦実音: ${g.tun.map(m=>NOTE[m%12]).join(' ')}）`
-    : `Capo 0（開放弦: ${SN.join(' ')} / Key ${spell(g.keyPc,g.keyPc)}）`;
-  return {header,lines,cw};
+    ? `Capo ${capo} · ${modeLab}${cycLab}（相対フレット表記: カポ位置=0 / 実音Key ${spell(g.keyPc,g.keyPc)}, shape Key ${spell(g.shapeKeyPc,g.shapeKeyPc)} / 開放弦実音: ${g.tun.map(m=>NOTE[m%12]).join(' ')}）`
+    : `Capo 0 · ${modeLab}${cycLab}（開放弦: ${SN.join(' ')} / Key ${spell(g.keyPc,g.keyPc)}）`;
+  return {header,lines,cw,isBoth};
 }
 function tabText(g){
   const {header,lines}=tabModel(g);
   const capo=g.capo||0;
-  let out=`${g.T.name} / Capo ${capo} / ${g.P.meter} / ${g.P.bpm}BPM / ${g.displayProgName||g.progName}\n${header}\n\n`;
+  let out=`${g.T.name} / Capo ${capo} / ${g.P.meter} / ${g.P.bpm}BPM / ${GEN_MODE_JA[g.genMode||'arp']} / ${g.displayProgName||g.progName}\n${header}\n\n`;
   for(const L of lines){ out+=L.cn+'\n'; for(const row of L.rows) out+=row.map(x=>typeof x==='string'?x:x.txt).join('')+'\n'; out+='\n'; }
   return out;
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /*@@ENGINE_END@@*/
 "use strict";
-/* ============================ Midwest Arp v4 UI / 再生 / カポ / おすすめ / 学習 / お気に入り / 比較 ============================ */
+/* ============================ Midwest Arp v5 UI / 再生(Arp+Riff同時・M/S) / カポ / おすすめ / 学習 / お気に入り / 比較 ============================ */
 const $=id=>document.getElementById(id);
-const LS_SET='midwestArp.v4.settings', LS_FAV='midwestArp.v4.favs', LS_LEARN='midwestArp.v4.learn';
+const LS_SET='midwestArp.v5.settings', LS_FAV='midwestArp.v5.favs', LS_LEARN='midwestArp.v5.learn';
+const LS_V4_SET='midwestArp.v4.settings', LS_V4_FAV='midwestArp.v4.favs', LS_V4_LEARN='midwestArp.v4.learn';
 const LS_V3_SET='midwestArp.v3.settings', LS_V3_FAV='midwestArp.v3.favs';
 const lsGet=(k,d)=>{ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d }catch(e){ return d } };
 const lsSet=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)) }catch(e){} };
 const progIdx=word=>String(Math.max(0,PROGS.findIndex(p=>p.name.includes(word))));
 const AXF=k=>'ax_'+k;
+const RFF=k=>'rf_'+k;
 const mood=(...v)=>Object.fromEntries(AXES.map((a,i)=>[AXF(a.k),v[i]]));
 const moodOf=o=>Object.fromEntries(AXES.map(a=>[a.k,clamp(+o[AXF(a.k)],0,100)]));
+const riffDefaults=Object.fromEntries(RIFF_AXES.map(a=>[RFF(a.k),a.def]));
+const riffOf=o=>Object.fromEntries(RIFF_AXES.map(a=>[a.k,clamp(o[RFF(a.k)]==null?a.def:+o[RFF(a.k)],0,100)]));
 
-const DEFAULTS={tuning:'facgce',custom:'D A D G A D',capo:0,capoMode:'shape',key:'auto',soundKeyLock:false,soundKey:'5',
+const DEFAULTS={genMode:'both',cycles:'1',tuning:'facgce',custom:'D A D G A D',capo:0,capoMode:'shape',key:'auto',soundKeyLock:false,soundKey:'5',
   prog:'r:diatonic',progText:'Fmaj7 Am7 Bb△7 Cadd9',meter:'4/4',bpm:132,style:'mix',
   adv:1,numChords:4,barsPer:2,res:16,grouping:'auto',evolveLv:1,humanLv:1,ring:true,bass:true,ending:false,
   on:{hammer:true,slide:true,harm:true,tapSlide:true,dbl:true,ghost:false},
-  count:8,quality:8,seed:'',randAll:false,slideMode:'gliss',perStr:false,...mood(50,50,50,50,50,50,50)};
+  count:8,quality:8,seed:'',randAll:false,slideMode:'gliss',perStr:false,...mood(50,50,50,50,50,50,50),...riffDefaults};
 
 // 雰囲気の近道（プリセット）: v4 では設定反映のみ（自動生成しない）
 const PRESETS=[
@@ -2776,34 +3947,54 @@ const views=new Map();
 let uidSeq=1;
 const uidOf=g=>g.__uid||(g.__uid=uidSeq++);
 
-/* ---------------- v3 → v4 ストレージ移行（旧データはカポ0として読む） ---------------- */
+let partMix={arpM:false,arpS:false,riffM:false,riffS:false};
+
+/* ---------------- v4 / v3 → v5 ストレージ移行（設定・お気に入り・学習データを引き継ぐ） ---------------- */
 function migrateStorage(){
-  let migrated=false;
+  let migratedFrom=null;
   let s=lsGet(LS_SET,null);
   if(!s){
-    const s3=lsGet(LS_V3_SET,null);
-    if(s3 && s3.ui){
-      s={...s3, ui:{capo:0, capoMode:'shape', soundKeyLock:false, soundKey:'auto', ...s3.ui}};
+    const s4=lsGet(LS_V4_SET,null);
+    if(s4 && s4.ui){
+      s={...s4, ui:{genMode:'arp', cycles:'1', ...riffDefaults, ...s4.ui}};
       lsSet(LS_SET,s);
-      migrated=true;
+      migratedFrom='v4';
+    } else {
+      const s3=lsGet(LS_V3_SET,null);
+      if(s3 && s3.ui){
+        s={...s3, ui:{genMode:'arp', cycles:'1', capo:0, capoMode:'shape', soundKeyLock:false, soundKey:'auto', ...riffDefaults, ...s3.ui}};
+        lsSet(LS_SET,s);
+        migratedFrom='v3';
+      }
     }
   }
   let f=lsGet(LS_FAV,null);
   if(!f){
+    const f4=lsGet(LS_V4_FAV,null);
     const f3=lsGet(LS_V3_FAV,null);
-    if(Array.isArray(f3) && f3.length){
-      f=f3.map(item=>({
+    const src = (Array.isArray(f4)&&f4.length) ? (migratedFrom=migratedFrom||'v4', f4)
+      : (Array.isArray(f3)&&f3.length) ? (migratedFrom=migratedFrom||'v3', f3) : null;
+    if(src){
+      f=src.map(item=>({
         ...item,
-        P0:{capo:0, capoMode:'shape', ...(item.P0||{})},
+        P0:{genMode:'arp', cycles:1, capo:0, capoMode:'shape', ...(item.P0||{})},
       }));
       lsSet(LS_FAV,f);
-      migrated=true;
     } else f=[];
   } else {
-    f=f.map(item=>({...item, P0:{capo:0, capoMode:'shape', ...(item.P0||{})}}));
+    f=f.map(item=>({...item, P0:{genMode:'arp', cycles:1, capo:0, capoMode:'shape', ...(item.P0||{})}}));
   }
-  const l=normLearn(lsGet(LS_LEARN,null));
-  return {settings:s, favs:f, learn:l, migrated};
+  let lRaw=lsGet(LS_LEARN,null);
+  if(!lRaw){
+    const l4=lsGet(LS_V4_LEARN,null);
+    if(l4){
+      lRaw=normLearn(l4);
+      lsSet(LS_LEARN,lRaw);
+      migratedFrom=migratedFrom||'v4';
+    }
+  }
+  const l=normLearn(lRaw);
+  return {settings:s, favs:f, learn:l, migrated:!!migratedFrom, migratedFrom};
 }
 
 /* ---------------- 選択肢の初期化 ---------------- */
@@ -2846,10 +4037,22 @@ function migrateStorage(){
     <div class="ah"><b>${esc(a.lab)}</b><span class="ad" id="axd_${a.k}"></span><span class="av" id="axv_${a.k}">50</span></div>
     <div class="ar"><small>${esc(a.lo)}</small><span class="track"><input id="${AXF(a.k)}" type="range" min="0" max="100" step="1" value="50" aria-label="${esc(a.lab)}"><i class="pm" id="axp_${a.k}"></i></span><small>${esc(a.hi)}</small></div>
     <div class="fx" id="axf_${a.k}"></div></div>`).join('');
+  if($('riffAxes')){
+    $('riffAxes').innerHTML=RIFF_AXES.map(a=>`<div class="axis" id="rfb_${a.k}" title="${esc(a.desc)}">
+      <div class="ah"><b>${esc(a.lab)}</b><span class="av" id="rfv_${a.k}">${a.def}</span></div>
+      <div class="ar"><small>${esc(a.lo)}</small><span class="track"><input id="${RFF(a.k)}" type="range" min="0" max="100" step="1" value="${a.def}" aria-label="${esc(a.lab)}"></span><small>${esc(a.hi)}</small></div>
+      <div class="fx" id="rff_${a.k}"></div></div>`).join('');
+  }
+  const ms=$('modeSeg');
+  if(ms) ms.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-mode]'); if(!b) return;
+    $('genMode').value=b.dataset.mode;
+    updateModeUI(); renderRecs(); saveSettings();
+  });
 })();
 
 /* ---------------- 設定の読み書き ---------------- */
-const FIELDS=['tuning','custom','capo','capoMode','key','soundKeyLock','soundKey','prog','progText','meter','bpm','style','adv','numChords','barsPer','res','grouping','evolveLv','humanLv','ring','bass','ending','count','quality','seed','randAll','slideMode','perStr',...AXES.map(a=>AXF(a.k))];
+const FIELDS=['genMode','cycles','tuning','custom','capo','capoMode','key','soundKeyLock','soundKey','prog','progText','meter','bpm','style','adv','numChords','barsPer','res','grouping','evolveLv','humanLv','ring','bass','ending','count','quality','seed','randAll','slideMode','perStr',...AXES.map(a=>AXF(a.k)),...RIFF_AXES.map(a=>RFF(a.k))];
 function readUI(){
   const o={};
   for(const f of FIELDS){ const el=$(f); if(!el) continue; o[f]= el.type==='checkbox'? el.checked : el.value; }
@@ -2860,8 +4063,29 @@ function writeUI(o){
   for(const f of FIELDS){ if(o[f]===undefined) continue; const el=$(f); if(!el) continue; if(el.type==='checkbox') el.checked=!!o[f]; else el.value=String(o[f]); }
   if(o.on) document.querySelectorAll('[data-t]').forEach(el=>{ if(o.on[el.dataset.t]!==undefined) el.checked=!!o.on[el.dataset.t] });
   $('customRow').style.display=$('tuning').value==='custom'?'flex':'none';
-  updateCapoKeyUI(); updateGenNote(); updateAxesUI(); updateUserProgUI();
+  updateModeUI(); updateCapoKeyUI(); updateGenNote(); updateAxesUI(); updateRiffAxesUI(); updateUserProgUI();
 }
+function updateModeUI(){
+  const gm=GEN_MODES.includes($('genMode').value)?$('genMode').value:'both';
+  document.querySelectorAll('#modeSeg button[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===gm));
+  const rb=$('riffBox'), rh=$('riffModeHint');
+  if(rb) rb.classList.toggle('dimmed',gm==='arp');
+  if(rh) rh.textContent = gm==='arp' ? 'Arpのみ時は待機' : gm==='riff' ? 'Riffのみ有効' : 'Arp+Riff有効';
+}
+function updateRiffAxesUI(){
+  if(!$('riffAxes')) return;
+  const u={}; for(const a of RIFF_AXES){ const el=$(RFF(a.k)); u[RFF(a.k)]=el?el.value:a.def; }
+  const rm=riffOf(u), fx=riffMoodText(rm);
+  for(const a of RIFF_AXES){
+    const v=Math.round(rm[a.k]);
+    if($('rfv_'+a.k)) $('rfv_'+a.k).textContent=String(v);
+    if($('rff_'+a.k)) $('rff_'+a.k).textContent=fx[a.k];
+    if($('rfb_'+a.k)) $('rfb_'+a.k).classList.toggle('changed',v!==a.def);
+  }
+}
+if($('rfReset')) $('rfReset').onclick=()=>{
+  writeUI(riffDefaults); saveSettings(); toast('リフ専用7軸を初期値に戻しました');
+};
 function resolveUIKeys(){
   const u=readUI();
   const T=getTuning({tuning:u.tuning,custom:u.custom});
@@ -2887,10 +4111,11 @@ function updateCapoKeyUI(){
 }
 function params(){
   const u=readUI(), n=x=>+x;
-  return {tuning:u.tuning,custom:u.custom,capo:clamp(n(u.capo)||0,CAPO_MIN,CAPO_MAX),capoMode:u.capoMode==='sound'?'sound':'shape',
+  return {genMode:GEN_MODES.includes(u.genMode)?u.genMode:'arp', cycles:n(u.cycles)===2?2:1,
+    tuning:u.tuning,custom:u.custom,capo:clamp(n(u.capo)||0,CAPO_MIN,CAPO_MAX),capoMode:u.capoMode==='sound'?'sound':'shape',
     key:u.key,soundKeyLock:!!u.soundKeyLock,soundKey:u.soundKey,
     prog:u.prog,progText:u.progText,meter:u.meter,bpm:clamp(n(u.bpm)||132,40,300),style:u.style,
-    mood:moodOf(u),adv:n(u.adv),numChords:clamp(n(u.numChords)||4,1,8),barsPer:n(u.barsPer),res:n(u.res),grouping:u.grouping,
+    mood:moodOf(u),riff:riffOf(u),adv:n(u.adv),numChords:clamp(n(u.numChords)||4,1,8),barsPer:n(u.barsPer),res:n(u.res),grouping:u.grouping,
     evolveLv:n(u.evolveLv),humanLv:n(u.humanLv),ring:u.ring,bass:u.bass,ending:u.ending,on:u.on,
     randAll:u.randAll,slideMode:u.slideMode,perStr:u.perStr,progLock:progLock?JSON.parse(JSON.stringify(progLock)):null,
     learn:learn};
@@ -2945,7 +4170,11 @@ function updateLearnUI(){
   const rParts=BAD_REASONS.filter(r=>learn.reasons[r.k]>0).map(r=>`${r.lab}:${learn.reasons[r.k]}`);
   const rTxt=rParts.length?`［変の内訳: ${rParts.join(' / ')}］`:'';
   const topCont=Object.entries(learn.contours||{}).sort((a,b)=>b[1]-a[1])[0];
-  const hint=topCont&&topCont[1]>0.2?` · 好みの輪郭: ${CONTOUR_JA[topCont[0]]||topCont[0]}`:'';
+  const topArch=Object.entries(learn.riffArch||{}).sort((a,b)=>b[1]-a[1])[0];
+  const hints=[];
+  if(topCont&&topCont[1]>0.2) hints.push(`好みの輪郭: ${CONTOUR_JA[topCont[0]]||topCont[0]}`);
+  if(topArch&&topArch[1]>0.2) hints.push(`好みのリフ型: ${RIFF_ARCH_JA[topArch[0]]||topArch[0]}`);
+  const hint=hints.length?` · ${hints.join(' / ')}`:'';
   el.textContent=`学習済み: 👍良い ${learn.good} / 👎変 ${learn.bad}（★正例 ${learn.favBoosts}）${rTxt}${hint}`;
 }
 $('learnReset').onclick=()=>{
@@ -3024,11 +4253,12 @@ $('userProgBox').addEventListener('click',e=>{
   $('progText').value=b.dataset.ex; renderProgChips(); saveSettings();
 });
 
-// v4: プリセットは設定反映のみ（自動生成しない）
+// プリセットは設定反映のみ（自動生成しない。現在のモード・フレーズ長・リフ軸は保持）
 function applyPreset(p){
   progLock=null; setLockUI();
   const cur=readUI();
-  writeUI({...DEFAULTS,count:cur.count,quality:cur.quality,slideMode:cur.slideMode,perStr:cur.perStr,progText:cur.progText,...p.set});
+  const keepRiff=Object.fromEntries(RIFF_AXES.map(a=>[RFF(a.k),cur[RFF(a.k)]]));
+  writeUI({...DEFAULTS,genMode:cur.genMode,cycles:cur.cycles,...keepRiff,count:cur.count,quality:cur.quality,slideMode:cur.slideMode,perStr:cur.perStr,progText:cur.progText,...p.set});
   activePreset=p.id; basePreset=p.id; setPresetUI(); updateAxesUI(); renderRecs(); saveSettings();
   toast(`「${p.t}」を設定へ反映しました（必要なら調整して「生成して聴く」を押してください）`);
 }
@@ -3047,19 +4277,21 @@ const asideEl=document.querySelector('aside');
 asideEl.addEventListener('input',e=>{
   const id=e.target.id||'';
   if(id.startsWith('ax_')){ if(activePreset){ activePreset=null; setPresetUI(); } updateAxesUI(); }
+  else if(id.startsWith('rf_')) updateRiffAxesUI();
   else if(id==='progText') renderProgChips();
 });
 asideEl.addEventListener('change',e=>{
   if(e.target.closest('.presets')) return;
   const id=e.target.id||'';
   if(id==='tuning') $('customRow').style.display=$('tuning').value==='custom'?'flex':'none';
+  if(id==='genMode') updateModeUI();
   if(['tuning','custom','capo','capoMode','key','soundKeyLock','soundKey'].includes(id)) updateCapoKeyUI();
   if(['count','quality'].includes(id)) updateGenNote();
   if(id==='prog') updateUserProgUI();
   if(['key','soundKeyLock','soundKey','capo','capoMode'].includes(id) && $('prog').value==='user') renderProgChips();
-  if(activePreset && !['count','quality','seed','slideMode','perStr'].includes(id)){ activePreset=null; setPresetUI(); updateAxesUI(); }
+  if(activePreset && !['count','quality','seed','slideMode','perStr','genMode','cycles'].includes(id) && !id.startsWith('rf_')){ activePreset=null; setPresetUI(); updateAxesUI(); }
   if(progLock && ['tuning','custom','key','soundKeyLock','soundKey'].includes(id)){ progLock=null; setLockUI(); toast('チューニング/キーを変えたので進行の固定を解除しました'); }
-  if(['tuning','capo','meter','style'].includes(id)) renderRecs();
+  if(['tuning','capo','meter','style','genMode'].includes(id)) renderRecs();
   saveSettings();
 });
 $('unlock').onclick=()=>{ progLock=null; setLockUI(); saveSettings(); };
@@ -3203,24 +4435,28 @@ function compareTable(){
   const row=(lab,vals,fmt)=>{ const mx=Math.max(...vals); return `<tr><td>${lab}</td>`+vals.map(v=>`<td class="${v===mx&&compare.length>1?'best':''}">${fmt(v)}</td>`).join('')+'</tr>'; };
   h+=row('総合',compare.map(g=>g.analysis.score),v=>v);
   for(const [k,lab] of METRICS) h+=row(lab,compare.map(g=>Math.round(g.analysis.m[k]*100)),v=>v);
+  h+='<tr><td>モード / 尺</td>'+compare.map(g=>`<td>${esc(GEN_MODE_JA[g.genMode||'arp'])} · 進行${g.cycles||1}周${g.riffMeta?' · '+esc(g.riffMeta.archLab):''}</td>`).join('')+'</tr>';
+  if(compare.some(g=>g.analysis&&g.analysis.cp)){
+    h+='<tr><td>対位 (Arp+Riff)</td>'+compare.map(g=>g.analysis&&g.analysis.cp?`<td>対位 ${Math.round(g.analysis.cp.score*100)} / 隙間 ${Math.round(g.analysis.cp.interlockRate*100)}% / 同音衝突 ${Math.round(g.analysis.cp.unisonClashRate*100)}%</td>`:'<td>—</td>').join('')+'</tr>';
+  }
   h+='<tr><td>カポ / キー</td>'+compare.map(g=>`<td>Capo ${g.capo||0} (${g.capoMode==='sound'?'実音維持':'シェイプ維持'}) · 実音${spell(g.keyPc,g.keyPc)}${g.capo>0?` / shape ${spell(g.shapeKeyPc,g.shapeKeyPc)}`:''}</td>`).join('')+'</tr>';
   h+='<tr><td>設定</td>'+compare.map(g=>`<td>${esc(g.T.name)} · ${g.P.meter} · ${g.P.bpm}BPM · ${STYLE_SHORT[g.P.style]}</td>`).join('')+'</tr>';
   h+='<tr><td>軸</td>'+compare.map(g=>`<td style="font-size:11px">${AXES.map(a=>`${a.lab} ${Math.round(g.P.M[a.k]*100)}`).join(' · ')}</td>`).join('')+'</tr>';
   t.innerHTML=h; return t;
 }
 function cleanP0(P0){
-  const c={...P0, capo:P0.capo||0, capoMode:P0.capoMode||'shape', progLock:P0.progLock||null};
+  const c={...P0, genMode:P0.genMode||'arp', cycles:P0.cycles||1, capo:P0.capo||0, capoMode:P0.capoMode||'shape', progLock:P0.progLock||null};
   delete c.learn;
   return c;
 }
-function favKey(g){ return g.seed+'|'+(g.capo||0)+'|'+(g.capoMode||'shape')+'|'+JSON.stringify(cleanP0(g.P0)); }
+function favKey(g){ return g.seed+'|'+(g.genMode||'arp')+'|'+(g.cycles||1)+'|'+(g.capo||0)+'|'+(g.capoMode||'shape')+'|'+JSON.stringify(cleanP0(g.P0)); }
 const isFav=g=>favs.some(f=>f.key===favKey(g));
 const inCompare=g=>compare.some(x=>favKey(x)===favKey(g));
 const favCache=new Map();
 function favToG(f){
   if(favCache.has(f.key)) return favCache.get(f.key);
   try{
-    const P0={capo:0, capoMode:'shape', ...(f.P0||{})};
+    const P0={genMode:'arp', cycles:1, capo:0, capoMode:'shape', ...(f.P0||{})};
     const g=generate(P0,f.seed); g.favName=f.name; favCache.set(f.key,g); return g;
   }catch(e){ console.error(e); return null; }
 }
@@ -3279,16 +4515,38 @@ function buildCapoCompareHTML(g){
   return `<table><thead><tr><th>カポ</th><th>実音維持時の運指</th><th>シェイプ維持時</th><th>理由</th><th>適用</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+function applyPartMixGains(){
+  const arpOn = partMix.arpS ? true : partMix.riffS ? false : !partMix.arpM;
+  const riffOn = partMix.riffS ? true : partMix.arpS ? false : !partMix.riffM;
+  if(PB && PB.arpGain && PB.riffGain && actx){
+    PB.arpGain.gain.setTargetAtTime(arpOn?1:0, actx.currentTime, 0.015);
+    PB.riffGain.gain.setTargetAtTime(riffOn?1:0, actx.currentTime, 0.015);
+  }
+  document.querySelectorAll('.part-mix').forEach(pm=>{
+    const am=pm.querySelector('.pm-am'), as=pm.querySelector('.pm-as'), rm=pm.querySelector('.pm-rm'), rs=pm.querySelector('.pm-rs');
+    if(am) am.classList.toggle('mute-on',partMix.arpM);
+    if(as) as.classList.toggle('solo-on',partMix.arpS);
+    if(rm) rm.classList.toggle('mute-on',partMix.riffM);
+    if(rs) rs.classList.toggle('solo-on',partMix.riffS);
+  });
+}
+
 function card(g,i){
   const c=document.createElement('div'); c.className='card'; c.__g=g; c.dataset.i=i;
   const a=g.analysis;
   const capo=g.capo||0;
+  const gm=g.genMode||'arp';
+  const isBoth=(gm==='both' && g.arp && g.riff);
   const label= view==='compare'? String.fromCharCode(65+i) : '#'+(i+1);
   const metr=METRICS.map(([k,lab,,desc])=>`<div class="metric" title="${esc(desc)}"><b>${lab}</b><span class="mb"><i style="width:${Math.round(a.m[k]*100)}%"></i></span></div>`).join('');
   const shapeSub = capo>0 ? `<span class="shape-sub">（shape: ${esc(g.shapeProgName)}）</span>` : '';
+  const modeTag=`<span class="tag mode-${gm}">${esc(GEN_MODE_JA[gm])}</span>`;
+  const cycTag=(g.cycles||1)===2?`<span class="tag good">進行2周${g.cycle2Var?'·'+esc(g.cycle2Var):''}</span>`:'';
   const keyTag = capo>0
     ? `<span class="tag capo">Capo ${capo}</span><span class="tag">実音Key ${spell(g.keyPc,g.keyPc)} (shape ${spell(g.shapeKeyPc,g.shapeKeyPc)})</span>`
     : `<span class="tag">Capo 0</span><span class="tag">Key ${spell(g.keyPc,g.keyPc)}</span>`;
+  const devTag=(g.fingeringDev && g.fingeringDev.level>=1)
+    ? `<span class="tag dev" title="運指自由度パラメーターにより許容された運指逸脱">⚡ ${esc(g.fingeringDev.label)}</span>` : '';
   const flawTags=(a.flaws||[]).map(f=>`<span class="tag warn" title="欠陥ゲート警告">⚠ ${esc(FLAW_JA[f]||f)}</span>`).join('');
   const soundEvalTag=g.capoSoundEval?`<span class="tag ${g.capoSoundEval.feasible?'good':'warn'}">${esc(g.capoSoundEval.msg)}</span>`:'';
   const cc=compareCapos(g);
@@ -3299,11 +4557,22 @@ function card(g,i){
   const rt=ratingOf(g);
   const badBtns=BAD_REASONS.map(r=>`<button class="xs${rt&&rt.rating==='bad'&&rt.reason===r.k?' on':''}" data-reason="${r.k}" title="${esc(r.desc)}" type="button">${esc(r.lab)}</button>`).join('');
 
+  const midiBtns = isBoth
+    ? `<span class="midi-grp"><button class="small dl-arp" title="Arp単体 MIDI を保存">⬇ Arp</button><button class="small dl-riff" title="Riff単体 MIDI を保存">⬇ Riff</button><button class="small dl-multi" title="トラック分離マルチトラック MIDI (1ファイル) を保存 (M)">⬇ 両方MIDI</button><button class="small dl-zip" title="ArpとRiffの別ファイル MIDI を ZIP で保存">⬇ 別ZIP</button></span>`
+    : `<button class="small dl" title="MIDI を保存 (M)">⬇ MIDI</button>`;
+
+  const partMixHTML = isBoth ? `<div class="part-mix">
+    <span class="pm-grp"><span class="pm-lab arp">G1 Arp</span><button class="xs ms pm-am${partMix.arpM?' mute-on':''}" type="button" title="Arp ミュート">M</button><button class="xs ms pm-as${partMix.arpS?' solo-on':''}" type="button" title="Arp ソロ">S</button></span>
+    <span class="pm-grp"><span class="pm-lab riff">G2 Riff</span><button class="xs ms pm-rm${partMix.riffM?' mute-on':''}" type="button" title="Riff ミュート">M</button><button class="xs ms pm-rs${partMix.riffS?' solo-on':''}" type="button" title="Riff ソロ">S</button></span>
+    <span class="cp-info">Arp ${a.arpScore} / Riff ${a.riffScore} · 対位 ${Math.round(a.cp.score*100)} · 隙間 ${Math.round(a.cp.interlockRate*100)}% · 音域差 ${a.cp.avgRegSep}半音 · 同音衝突 ${Math.round(a.cp.unisonClashRate*100)}%</span>
+  </div>` : '';
+
   c.innerHTML=`<div class="row"><span class="rank">${label}</span><span class="score" style="background:${scoreColor(a.score)}" title="音楽的スコア（100点満点）">${a.score}</span>
       <span class="chords">${esc(g.progName)}</span>${shapeSub}<span class="grow"></span>
-      <button class="small pl" title="再生/停止 (Space)">▶ 再生</button><button class="small icon fav" title="お気に入り (F)">☆</button><button class="small cmp" title="比較に追加 (C)">比較</button><button class="small dl" title="MIDI を保存 (M)">⬇ MIDI</button></div>
+      <button class="small pl" title="再生/停止 (Space)">▶ 再生</button><button class="small icon fav" title="お気に入り (F)">☆</button><button class="small cmp" title="比較に追加 (C)">比較</button>${midiBtns}</div>
     <div class="roman">${esc(g.romans)} · 構成 ${esc(g.form.join(' '))}</div>
-    <div class="row" style="margin-top:5px"><span class="tag">${esc(g.T.name)}</span>${keyTag}<span class="tag">${g.P.meter} · ${g.P.res===8?'8分':'16分'}</span><span class="tag">${g.P.bpm} BPM</span><span class="tag">${STYLE_SHORT[g.P.style]}</span><span class="tag">${g.motif.groups.join('+')}</span>${a.tags.map(t=>`<span class="tag good">${esc(t)}</span>`).join('')}${flawTags}${soundEvalTag}${g.userInfo&&g.userInfo.keyGuessed?`<span class="tag" title="入力した進行から推定">推定キー</span>`:''}${g.userInfo&&g.userInfo.warns.length?`<span class="tag warn" title="${esc(g.userInfo.warns.join('\n'))}">⚠ 代用あり</span>`:''}</div>
+    <div class="row" style="margin-top:5px">${modeTag}${cycTag}<span class="tag">${esc(g.T.name)}</span>${keyTag}<span class="tag">${g.P.meter} · ${g.P.res===8?'8分':'16分'}</span><span class="tag">${g.P.bpm} BPM</span>${gm!=='riff'?`<span class="tag">${STYLE_SHORT[g.P.style]}</span>`:''}<span class="tag">${g.motif.groups.join('+')}</span>${a.tags.map(t=>`<span class="tag good">${esc(t)}</span>`).join('')}${devTag}${flawTags}${soundEvalTag}${g.userInfo&&g.userInfo.keyGuessed?`<span class="tag" title="入力した進行から推定">推定キー</span>`:''}${g.userInfo&&g.userInfo.warns.length?`<span class="tag warn" title="${esc(g.userInfo.warns.join('\n'))}">⚠ 代用あり</span>`:''}</div>
+    ${partMixHTML}
     <div class="capo-bar">
       <span class="clab">カポ</span>
       <button class="xs cdec" type="button" title="カポを下げる"${capo<=CAPO_MIN?' disabled':''}>−</button>
@@ -3326,7 +4595,7 @@ function card(g,i){
       <button class="xs rate-bad${rt&&rt.rating==='bad'?' on':''}" type="button">👎 変</button>
       <span class="bad-reasons${rt&&rt.rating==='bad'?' on':''}"><span class="el">理由:</span>${badBtns}</span>
     </div>
-    <div class="actions"><button class="small tb">TAB を表示 (T)</button><button class="small cp">TAB をコピー</button><button class="small lk" title="このコード進行とボイシングを固定して、フレーズだけ作り直す">🔒 この進行で作り直す</button><button class="small ed" title="このコード進行を入力欄に写して、自分で書き換えられるようにする">✎ 進行を編集</button>${view==='favs'?'<button class="small rm">削除</button>':''}<span class="meta" style="margin-left:auto">${esc(g.progLabel)} · seed ${g.seed} · ${g.ev.length} notes</span></div>`;
+    <div class="actions"><button class="small tb">TAB を表示 (T)</button><button class="small cp">TAB をコピー</button><button class="small lk" title="このコード進行とボイシングを固定して、フレーズだけ作り直す">🔒 この進行で作り直す</button><button class="small ed" title="このコード進行を入力欄に写して、自分で書き換えられるようにする">✎ 進行を編集</button>${view==='favs'?'<button class="small rm">削除</button>':''}<span class="meta" style="margin-left:auto">${esc(g.progLabel)} · seed ${g.seed} · ${isBoth?`Arp ${g.arp.ev.length} + Riff ${g.riff.ev.length}`:g.ev.length} notes</span></div>`;
 
   const pre=c.querySelector('pre.tab'), playBtn=c.querySelector('.pl'), roll=c.querySelector('.roll');
   const v={card:c,btn:playBtn,roll,ph:roll.querySelector('.ph'),pre,map:null,last:null,g};
@@ -3340,7 +4609,18 @@ function card(g,i){
   roll.onclick=e=>{ const rc=roll.getBoundingClientRect(); const x=(e.clientX-rc.left)/rc.width; const bar=Math.floor(x*g.totalT/g.barT); sel=i; markSel(false); play([g],{fromTick:bar*g.barT}); };
   c.querySelector('.fav').onclick=()=>toggleFav(g);
   c.querySelector('.cmp').onclick=()=>toggleCompare(g);
-  c.querySelector('.dl').onclick=()=>downloadMidi(g,i);
+  if(isBoth){
+    c.querySelector('.dl-arp').onclick=()=>downloadPartMidi(g,'arp',i);
+    c.querySelector('.dl-riff').onclick=()=>downloadPartMidi(g,'riff',i);
+    c.querySelector('.dl-multi').onclick=()=>downloadMultiMidi(g,i);
+    c.querySelector('.dl-zip').onclick=()=>downloadBothZip(g,i);
+    c.querySelector('.pm-am').onclick=()=>{ partMix.arpM=!partMix.arpM; if(partMix.arpM) partMix.arpS=false; applyPartMixGains(); };
+    c.querySelector('.pm-as').onclick=()=>{ partMix.arpS=!partMix.arpS; if(partMix.arpS){ partMix.arpM=false; partMix.riffS=false; } applyPartMixGains(); };
+    c.querySelector('.pm-rm').onclick=()=>{ partMix.riffM=!partMix.riffM; if(partMix.riffM) partMix.riffS=false; applyPartMixGains(); };
+    c.querySelector('.pm-rs').onclick=()=>{ partMix.riffS=!partMix.riffS; if(partMix.riffS){ partMix.riffM=false; partMix.arpS=false; } applyPartMixGains(); };
+  } else {
+    c.querySelector('.dl').onclick=()=>downloadMidi(g,i);
+  }
   c.querySelector('.tb').onclick=v.toggleTab;
   c.querySelector('.cp').onclick=()=>copyText(tabText(g),'TAB をコピーしました');
   c.querySelector('.lk').onclick=()=>lockFrom(g);
@@ -3383,7 +4663,13 @@ function fillTab(v){
   let h=`<span class="th">${esc(header)}</span>\n\n`;
   for(const L of lines){
     h+='<span class="cn">'+esc(L.cn)+'</span>\n';
-    for(const row of L.rows) h+=row.map(x=>typeof x==='string'?esc(x):`<span data-g="${x.gs}">${esc(x.txt)}</span>`).join('')+'\n';
+    for(const row of L.rows){
+      if(row.length===1 && typeof row[0]==='string' && row[0].startsWith('[')){
+        h+=`<span class="pt">${esc(row[0])}</span>\n`;
+      } else {
+        h+=row.map(x=>typeof x==='string'?esc(x):`<span data-g="${x.gs}">${esc(x.txt)}</span>`).join('')+'\n';
+      }
+    }
     h+='\n';
   }
   v.pre.innerHTML=h;
@@ -3397,9 +4683,10 @@ function markSel(scroll){
 }
 function lockFrom(g){
   progLock=JSON.parse(JSON.stringify(g.progLock));
-  writeUI({tuning:g.P.tuning,custom:g.P.custom,capo:g.capo||0,capoMode:g.capoMode||'shape',key:String(g.shapeKeyPc!=null?g.shapeKeyPc:g.keyPc),soundKeyLock:false,
+  const rfPatch=g.P.R?Object.fromEntries(RIFF_AXES.map(a=>[RFF(a.k),Math.round(g.P.R[a.k]*100)])):{};
+  writeUI({genMode:g.genMode||'arp',cycles:String(g.cycles||1),tuning:g.P.tuning,custom:g.P.custom,capo:g.capo||0,capoMode:g.capoMode||'shape',key:String(g.shapeKeyPc!=null?g.shapeKeyPc:g.keyPc),soundKeyLock:false,
     meter:g.P.meter,bpm:g.P.bpm,style:g.P.style,adv:g.P.adv,randAll:false,res:g.P.res,barsPer:g.P.barsPer,
-    ...Object.fromEntries(AXES.map(a=>[AXF(a.k),Math.round(g.P.M[a.k]*100)]))});
+    ...Object.fromEntries(AXES.map(a=>[AXF(a.k),Math.round(g.P.M[a.k]*100)])), ...rfPatch});
   setLockUI('進行を固定中: '+g.progName);
   activePreset=null; setPresetUI(); saveSettings();
   toast('進行とボイシングを固定しました。フレーズだけ作り直します');
@@ -3409,23 +4696,54 @@ function editProg(g){
   const useSound=g.capoMode==='sound' && (g.capo||0)>0;
   const names=g.chords.map(c=>(useSound?c.name:(c.shapeName||c.name)).replace(/\(\?\)$/,''));
   progLock=null; setLockUI();
-  writeUI({prog:'user',progText:names.join(' '),capo:g.capo||0,capoMode:g.capoMode||'shape',
+  writeUI({prog:'user',progText:names.join(' '),genMode:g.genMode||'arp',cycles:String(g.cycles||1),capo:g.capo||0,capoMode:g.capoMode||'shape',
     key:String(g.shapeKeyPc!=null?g.shapeKeyPc:g.keyPc),soundKeyLock:false,
     tuning:g.P.tuning,custom:g.P.custom,randAll:false});
   activePreset=null; setPresetUI(); saveSettings();
   const box=$('userProgBox'); if(box.scrollIntoView) box.scrollIntoView({block:'center',behavior:'smooth'});
   toast('進行を入力欄に写しました。書き換えて「生成して聴く」');
 }
-function fileName(g,i){
+function baseFileStem(g,i,prefix){
   const k=NOTE[g.keyPc], tn=g.T.custom?'custom':g.P.tuning;
   const cp=(g.capo||0)>0?`_capo${g.capo}`:'';
-  return `arp_${String(i+1).padStart(2,'0')}_${k}_${tn}${cp}_${g.P.meter.replace('/','-')}_${g.P.bpm}bpm_${STYLE_SLUG[g.P.style]||'arp'}_s${g.seed}_score${g.analysis.score}.mid`;
+  const cy=(g.cycles||1)===2?'_2cyc':'';
+  const pfx=prefix||(g.genMode==='riff'?'riff':g.genMode==='both'?'arpriff':'arp');
+  return `${pfx}_${String(i+1).padStart(2,'0')}_${k}_${tn}${cp}${cy}_${g.P.meter.replace('/','-')}_${g.P.bpm}bpm_${STYLE_SLUG[g.P.style]||'arp'}_s${g.seed}_score${g.analysis.score}`;
 }
+function fileName(g,i){ return baseFileStem(g,i)+'.mid'; }
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
-function downloadMidi(g,i){ download(new Blob([toMidi(g,`arp ${i+1} ${g.displayProgName||g.progName}`)],{type:'audio/midi'}),fileName(g,i)); }
+function downloadMidi(g,i){
+  if(g.genMode==='both' && g.arp && g.riff){ downloadMultiMidi(g,i); return; }
+  const label=(g.genMode==='riff'?'riff':'arp')+` ${i+1} ${g.displayProgName||g.progName}`;
+  download(new Blob([toMidi(g,label)],{type:'audio/midi'}),fileName(g,i));
+}
+function downloadPartMidi(g,part,i){
+  const p=part==='riff'?g.riff:g.arp; if(!p) return;
+  download(new Blob([toMidi(p,`${part} ${i+1} ${p.displayProgName||p.progName}`)],{type:'audio/midi'}),baseFileStem(g,i,part)+'.mid');
+  toast(`${part==='arp'?'Arp':'Riff'} 単体 MIDI を書き出しました`);
+}
+function downloadMultiMidi(g,i){
+  download(new Blob([toMultiMidi(g,`arpriff ${i+1} ${g.displayProgName||g.progName}`)],{type:'audio/midi'}),baseFileStem(g,i,'arpriff_multi')+'.mid');
+  toast('トラック分離マルチトラック MIDI を書き出しました');
+}
+function downloadBothZip(g,i){
+  const stem=baseFileStem(g,i,'arpriff');
+  download(new Blob([makeBothZipBytes(g,stem)],{type:'application/zip'}),stem+'_parts.zip');
+  toast('Arp + Riff 別ファイル ZIP を書き出しました');
+}
 function zipOf(list,name){
   if(!list.length) return;
-  const files=list.map((g,i)=>({name:fileName(g,i),data:toMidi(g,`arp ${i+1}${g.capo>0?' Capo '+g.capo:''}`)}));
+  const files=[];
+  list.forEach((g,i)=>{
+    if(g.genMode==='both' && g.arp && g.riff){
+      const stem=baseFileStem(g,i,'arpriff');
+      files.push({name:stem+'_arp.mid',data:toMidi(g.arp,`arp ${i+1}${g.capo>0?' Capo '+g.capo:''}`)});
+      files.push({name:stem+'_riff.mid',data:toMidi(g.riff,`riff ${i+1}${g.capo>0?' Capo '+g.capo:''}`)});
+      files.push({name:stem+'_multi.mid',data:toMultiMidi(g,`arpriff ${i+1}${g.capo>0?' Capo '+g.capo:''}`)});
+    } else {
+      files.push({name:fileName(g,i),data:toMidi(g,`${g.genMode==='riff'?'riff':'arp'} ${i+1}${g.capo>0?' Capo '+g.capo:''}`)});
+    }
+  });
   download(new Blob([makeZipBytes(files)],{type:'application/zip'}),name+'.zip');
 }
 function copyText(t,msg){
@@ -3437,32 +4755,52 @@ function copyText(t,msg){
 let toastT=null;
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),2000); }
 
-/* ---------------- ピアノロール ---------------- */
+/* ---------------- ピアノロール（Arp+Riff 2色表示・2周区切り対応） ---------------- */
 function drawAllRolls(){ for(const arr of views.values()) for(const v of arr) drawRoll(v); }
 function drawRoll(v){
   const g=v.g, cv=v.roll.querySelector('canvas');
   const W=v.roll.clientWidth, H=v.roll.clientHeight; if(!W) return;
   const dpr=window.devicePixelRatio||1; cv.width=W*dpr; cv.height=H*dpr;
   const x=cv.getContext('2d'); x.scale(dpr,dpr);
-  const notes=g._notes||(g._notes=toNotes(g).notes);
-  if(!notes.length) return;
-  let lo=Math.min(...notes.map(n=>n.m)), hi=Math.max(...notes.map(n=>n.m)); if(hi-lo<12){ const m=(hi+lo)/2; lo=m-6; hi=m+6; }
+  const isBoth=(g.genMode==='both' && g.arp && g.riff);
+  const aNotes=isBoth?(g.arp._notes||(g.arp._notes=toNotes(g.arp).notes)):(g._notes||(g._notes=toNotes(g).notes));
+  const rNotes=isBoth?(g.riff._notes||(g.riff._notes=toNotes(g.riff).notes)):[];
+  const all=isBoth?[...aNotes,...rNotes]:aNotes;
+  if(!all.length) return;
+  let lo=Math.min(...all.map(n=>n.m)), hi=Math.max(...all.map(n=>n.m)); if(hi-lo<12){ const m=(hi+lo)/2; lo=m-6; hi=m+6; }
   const X=t=>t/g.totalT*W, Y=m=>H-4-(m-lo)/(hi-lo)*(H-10);
   x.fillStyle='#1d2128';
   for(let b=0;b*g.barT<g.totalT;b++){ if(b%2) x.fillRect(X(b*g.barT),0,X(g.barT),H); }
+  const nCyc=g.cycles||1, cycT=g.cycleT||(g.totalT/nCyc);
   x.strokeStyle='#3a404b'; x.lineWidth=1;
-  for(const c of g.chords){ x.beginPath(); x.moveTo(X(c.start)+0.5,0); x.lineTo(X(c.start)+0.5,H); x.stroke(); }
+  for(let cy=0;cy<nCyc;cy++){
+    for(const c of g.chords){ const cx=X(cy*cycT+c.start)+0.5; x.beginPath(); x.moveTo(cx,0); x.lineTo(cx,H); x.stroke(); }
+  }
+  if(nCyc===2){
+    x.strokeStyle='rgba(159,146,230,.7)'; x.lineWidth=1.5; x.beginPath(); x.moveTo(X(cycT)+0.5,0); x.lineTo(X(cycT)+0.5,H); x.stroke();
+  }
   x.fillStyle='#8a8f99'; x.font='10px sans-serif';
-  for(const c of g.chords) x.fillText(c.name,X(c.start)+3,10);
-  for(const n of notes){
+  for(let cy=0;cy<nCyc;cy++) for(const c of g.chords) x.fillText(c.name,X(cy*cycT+c.start)+3,10);
+  // Guitar 1 (Arp または Riff単体)
+  for(const n of aNotes){
     const w=Math.max(2,X(n.end-n.t)), y=Y(n.m);
-    x.fillStyle= n.gl?'#6c6f75': `rgba(232,176,74,${0.35+0.6*n.v/127})`;
+    const col=g.genMode==='riff'?`rgba(159,146,230,${0.4+0.55*n.v/127})`:`rgba(232,176,74,${0.35+0.6*n.v/127})`;
+    x.fillStyle=n.gl?'#6c6f75':col;
     x.fillRect(X(n.t),y-1.5,w,3);
   }
-  x.strokeStyle='rgba(127,183,166,.8)'; x.lineWidth=1.3; x.beginPath();
-  const byT=new Map(); for(const n of notes){ if(n.gl) continue; const k=Math.round(n.t/g.stepT); if(!byT.has(k)||byT.get(k).m<n.m) byT.set(k,n); }
-  [...byT.keys()].sort((a,b)=>a-b).forEach((k,i)=>{ const n=byT.get(k); i?x.lineTo(X(n.t),Y(n.m)):x.moveTo(X(n.t),Y(n.m)); });
-  x.stroke();
+  // Guitar 2 (Riff in Arp+Riff)
+  if(isBoth){
+    for(const n of rNotes){
+      const w=Math.max(2,X(n.end-n.t)), y=Y(n.m);
+      x.fillStyle=n.gl?'#597870':`rgba(127,183,166,${0.48+0.5*n.v/127})`;
+      x.fillRect(X(n.t),y-1.8,w,3.4);
+    }
+  } else {
+    x.strokeStyle='rgba(127,183,166,.8)'; x.lineWidth=1.3; x.beginPath();
+    const byT=new Map(); for(const n of aNotes){ if(n.gl) continue; const k=Math.round(n.t/g.stepT); if(!byT.has(k)||byT.get(k).m<n.m) byT.set(k,n); }
+    [...byT.keys()].sort((a,b)=>a-b).forEach((k,i)=>{ const n=byT.get(k); i?x.lineTo(X(n.t),Y(n.m)):x.moveTo(X(n.t),Y(n.m)); });
+    x.stroke();
+  }
 }
 window.addEventListener('resize',()=>{ clearTimeout(window.__rz); window.__rz=setTimeout(drawAllRolls,150); });
 
@@ -3483,19 +4821,21 @@ function ensureAudio(){
   return true;
 }
 $('vol').oninput=()=>{ if(bus) bus.gain.value=(+$('vol').value)/100; };
-function ksBuf(m){
-  if(ksCache[m]) return ksCache[m];
+function ksBuf(m,tone){
+  const key=m+':'+(tone||'arp');
+  if(ksCache[key]) return ksCache[key];
   const sr=actx.sampleRate, f=440*Math.pow(2,(m-69)/12);
   const N=Math.max(2,Math.round(sr/f-0.5));
-  const T60=Math.max(1.2,4-(m-40)*0.07);
+  const T60=Math.max(1.0,(tone==='riff'?3.3:4.0)-(m-40)*0.07);
   const len=Math.floor(sr*Math.min(4,T60));
   const decay=Math.pow(0.001,1/(sr/(N+0.5)*T60));
   const buf=actx.createBuffer(1,len,sr), d=buf.getChannelData(0);
   let lp=0;
-  for(let i=0;i<N&&i<len;i++){lp=lp*0.45+(Math.random()*2-1)*0.55;d[i]=lp}
+  const bright=tone==='riff'?0.68:0.55;
+  for(let i=0;i<N&&i<len;i++){lp=lp*(1-bright)+(Math.random()*2-1)*bright;d[i]=lp}
   for(let i=N;i<len;i++){d[i]=decay*0.5*(d[i-N]+(i-N-1>=0?d[i-N-1]:0))}
-  ksCache[m]={buf,rate:f*(N+0.5)/sr};
-  return ksCache[m];
+  ksCache[key]={buf,rate:f*(N+0.5)/sr};
+  return ksCache[key];
 }
 const isPlaying=g=>!!(PB&&PB.items.some(it=>it.g===g));
 function stopAll(){
@@ -3513,22 +4853,41 @@ function play(list,opts={}){
   if(!ensureAudio()) return;
   stopAll();
   const master=actx.createGain(); master.gain.value=1; master.connect(bus);
-  PB={items:list.map(g=>({g})),master,sched:[],loop:$('loop').checked,seqBtn:opts.seqBtn||null};
+  const arpGain=actx.createGain(), riffGain=actx.createGain();
+  if(actx.createStereoPanner){
+    const pA=actx.createStereoPanner(); pA.pan.value=-0.24; arpGain.connect(pA); pA.connect(master);
+    const pR=actx.createStereoPanner(); pR.pan.value=0.24; riffGain.connect(pR); pR.connect(master);
+  } else {
+    arpGain.connect(master); riffGain.connect(master);
+  }
+  PB={items:list.map(g=>({g})),master,arpGain,riffGain,sched:[],loop:$('loop').checked,seqBtn:opts.seqBtn||null};
+  applyPartMixGains();
   if(PB.seqBtn) PB.seqBtn.textContent='■ 停止';
   let t=actx.currentTime+0.08, from=opts.fromTick||0;
+  const schedNotes=(notes,tick0,spt,dest,tone,gainScale)=>{
+    for(const n of notes){
+      if(n.t<from) continue;
+      const k=ksBuf(n.m,tone), src=actx.createBufferSource(); src.buffer=k.buf;
+      const st=tick0+n.t*spt, en=st+Math.max(0.03,(n.end-n.t)*spt);
+      src.playbackRate.setValueAtTime(k.rate,st);
+      let ps=0;
+      for(const b of n.bends){ src.playbackRate.setValueAtTime(k.rate*Math.pow(2,ps/12),tick0+b.t0*spt); src.playbackRate.linearRampToValueAtTime(k.rate*Math.pow(2,b.semis/12),tick0+b.t1*spt); ps=b.semis; }
+      const gn=actx.createGain(); gn.gain.value=Math.pow(n.v/127,1.6)*0.56*gainScale; gn.gain.setTargetAtTime(0,en,0.04);
+      src.connect(gn); gn.connect(dest); src.start(st); src.stop(en+0.5);
+    }
+  };
   const schedulePass=()=>{
     for(const it of PB.items){
       const g=it.g, spt=60/g.P.bpm/PPQ;
       const tick0=t-from*spt;
-      for(const n of (g._notes||(g._notes=toNotes(g).notes))){
-        if(n.t<from) continue;
-        const k=ksBuf(n.m), src=actx.createBufferSource(); src.buffer=k.buf;
-        const st=tick0+n.t*spt, en=st+Math.max(0.03,(n.end-n.t)*spt);
-        src.playbackRate.setValueAtTime(k.rate,st);
-        let ps=0;
-        for(const b of n.bends){ src.playbackRate.setValueAtTime(k.rate*Math.pow(2,ps/12),tick0+b.t0*spt); src.playbackRate.linearRampToValueAtTime(k.rate*Math.pow(2,b.semis/12),tick0+b.t1*spt); ps=b.semis; }
-        const gn=actx.createGain(); gn.gain.value=Math.pow(n.v/127,1.6)*0.6; gn.gain.setTargetAtTime(0,en,0.04);
-        src.connect(gn); gn.connect(master); src.start(st); src.stop(en+0.5);
+      if(g.genMode==='both' && g.arp && g.riff){
+        const aN=g.arp._notes||(g.arp._notes=toNotes(g.arp).notes);
+        const rN=g.riff._notes||(g.riff._notes=toNotes(g.riff).notes);
+        schedNotes(aN,tick0,spt,arpGain,'arp',0.9);
+        schedNotes(rN,tick0,spt,riffGain,'riff',0.95);
+      } else {
+        const nL=g._notes||(g._notes=toNotes(g).notes);
+        schedNotes(nL,tick0,spt,master,g.genMode==='riff'?'riff':'arp',1.0);
       }
       const end=tick0+g.totalT*spt;
       PB.sched.push({g,tick0,spt,start:t,end});
@@ -3590,14 +4949,16 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('keyup',e=>{ if(e.code==='Space' && e.target.tagName==='BUTTON') e.preventDefault(); });
 
 /* ---------------- ヘルプ ---------------- */
-$('helpPanel').innerHTML=`<b style="color:var(--text)">Midwest Arp v4 の使い方</b><br>
-① 左上の「生成の設定」（チューニング / カポ / キー / 進行 / 拍子 / 奏法 / 冒険度 / 雰囲気7軸）を調整して「🎲 生成して聴く」を押します。<br>
-② 右上の「おすすめの組み合わせ」（鉄板 / 隣接 / 探索）は、現在の設定・直近の生成・お気に入り/評価から理由付きで3件を提案します。ワンタップで適用して生成します。<br>
-③ カポ（0〜7）は生成前にも結果カード上でも変更できます。「シェイプ維持」は押さえ方とTAB相対フレットを保ったまま実音・コード名・MIDIだけ移調、「実音維持」は実音進行を保ってボイシングを再探索します。カードの「カポ比較 (0〜7)」で全位置の開放弦数や弾きやすさを比較できます。<br>
-④ 結果カードの 👍良い / 👎変（理由: 音が変・弾きにくい・単調）を押すと、ブラウザ内の重みが更新され次回生成とおすすめに反映されます（外部送信なし）。<br>
-⑤ 「雰囲気の近道（プリセット）」は下部の折りたたみ内にあります。v4 では設定反映のみで自動生成しません。<br><br>
-<b style="color:var(--text)">雰囲気の軸</b>（0〜100。50 が標準）<br>
+$('helpPanel').innerHTML=`<b style="color:var(--text)">Midwest Arp v5 の使い方</b><br>
+① 左上で生成モード（<b>Arpのみ / Riffのみ / Arp+Riff</b>）とフレーズ長（<b>進行 1周 / 2周</b>）、チューニング・カポ・進行・拍子・雰囲気7軸・リフ専用7軸を選び「🎲 生成して聴く」を押します。<br>
+② <b>Arp+Riff</b> では同じ進行・カポ・拍子で2本を同時生成し、カードの <b>G1 Arp [M][S] / G2 Riff [M][S]</b> で再生中にミュート／ソロ切替ができます。TABは2段表示、MIDIは「Arp単体 / Riff単体 / トラック分離マルチMIDI / 別ファイルZIP」すべてに対応します。<br>
+③ カポ（0〜7）は生成前にも結果カード上でも変更できます。「シェイプ維持」は押さえ方とTAB相対フレットを保ったまま実音・コード名・MIDIだけ移調、「実音維持」は実音進行を保ってボイシングを再探索します。<br>
+④ 結果カードの 👍良い / 👎変（理由: 音が変・弾きにくい・単調）を押すと、Arp・Riff両方のセル・構造型・輪郭・対位の重みをブラウザ内のみで学習します（外部送信なし）。<br>
+⑤ リフ生成では12種の構造型（${RIFF_ARCH_IDS.map(k=>RIFF_ARCH_JA[k]).join('・')}）をモチーフセル単位で展開します。「運指の自由度」を上げると広いストレッチや速移動を許容し、逸脱が大きい候補には ⚡ 表示が付きます。<br><br>
+<b style="color:var(--text)">雰囲気 7 軸</b>（0〜100、Arp・Riff 共有）<br>
 ${AXES.map(a=>`・${a.lab}（${a.lo} ⇔ ${a.hi}）: ${a.desc}`).join('<br>')}<br><br>
+<b style="color:var(--text)">リフ専用 7 軸</b>（0〜100）<br>
+${RIFF_AXES.map(a=>`・${a.lab}（${a.lo} ⇔ ${a.hi}）: ${a.desc}`).join('<br>')}<br><br>
 <b style="color:var(--text)">ショートカット</b>　<kbd>G</kbd> 生成して聴く　<kbd>Space</kbd> 再生/停止　<kbd>↑</kbd><kbd>↓</kbd>/<kbd>J</kbd><kbd>K</kbd> 選択（再生中は切替）　<kbd>1</kbd>〜<kbd>9</kbd> その番号を再生　<kbd>F</kbd> お気に入り　<kbd>C</kbd> 比較　<kbd>M</kbd> MIDI　<kbd>T</kbd> TAB　<kbd>L</kbd> ループ　<kbd>Esc</kbd> 停止<br><br>
 <b style="color:var(--text)">スコアと欠陥ゲート</b>（致命的な違和感がある候補は加重平均の前に強い減点・除外）<br>
 ${METRICS.map(([,lab,w,d])=>`・${lab}（${Math.round(w*100)}%）: ${d}`).join('<br>')}`;
@@ -3611,10 +4972,10 @@ $('helpBtn').onclick=()=>{ const h=$('helpPanel'); const on=h.style.display==='n
   const s=mg.settings;
   writeUI(s&&s.ui?{...DEFAULTS,...s.ui}:DEFAULTS);
   if(s&&s.progLock){ progLock=s.progLock; setLockUI(); }
-  activePreset=s?s.preset:null; basePreset=s?(s.basePreset||s.preset||null):null; setPresetUI(); updateAxesUI(); updateLearnUI(); renderRecs();
+  activePreset=s?s.preset:null; basePreset=s?(s.basePreset||s.preset||null):null; setPresetUI(); updateAxesUI(); updateRiffAxesUI(); updateLearnUI(); renderRecs();
   $('gen').onclick=()=>build({autoplay:true});
   render();
-  if(mg.migrated) toast('v3 の設定・お気に入りを v4 へ移行しました（カポ 0 として読み込み）');
+  if(mg.migrated) toast(`${mg.migratedFrom||'旧版'} の設定・お気に入り・学習データを v5 へ移行しました`);
 })();
 </script>
 </body>
