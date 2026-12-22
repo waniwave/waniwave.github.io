@@ -14,31 +14,92 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<script src="../assets/theme.js"></script>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <div class="wrap">
+<div class="sf-frame">
+  <span class="sf-corner tl" aria-hidden="true"></span>
+  <span class="sf-corner tr" aria-hidden="true"></span>
+  <span class="sf-corner bl" aria-hidden="true"></span>
+  <span class="sf-corner br" aria-hidden="true"></span>
+
   <header class="bar">
-    <a class="home" href="../">waniwave.com</a>
+    <a class="brand" href="../"><span class="mark">/</span>WANIWAVE.COM</a>
+    <div class="nav-group">
+      <nav class="site-nav" aria-label="サイト内ナビゲーション">
+        <a href="../"><span class="idx">[00]</span>TOP</a>
+        <a href="../games/"><span class="idx">[01]</span>GAMES</a>
+        <a href="./" aria-current="page"><span class="idx">[02]</span>DTM</a>
+        <a href="../diary/"><span class="idx">[03]</span>DIARY</a>
+      </nav>
+      <div class="bar-tools">
+        <button class="theme-btn" type="button" data-theme-toggle aria-pressed="false">DARK</button>
+      </div>
+    </div>
   </header>
+
   <section class="page-head">
-    <h1 class="page-title">DTM<span class="caret" aria-hidden="true"></span></h1>
-    <p class="page-lead">AIと一緒に作ったDTMツールを置いています。ブラウザでそのまま使えて、更新もここでしていきます。</p>
+    <div>
+      <div class="page-dir">DIR // /DTM/</div>
+      <h1 class="page-title">DTM<span class="caret" aria-hidden="true"></span></h1>
+      <p class="page-lead">AIと一緒に作ったDTMツールを置いています。ブラウザでそのまま使えて、更新もここでしていきます。</p>
+    </div>
+    <div class="page-badge">BROWSER / MIDI</div>
   </section>
+
   <ul class="games">
     <li class="game">
+      <div class="game-media">
+        <a class="dtm-graphic" href="arpgen/" tabindex="-1" aria-hidden="true">
+          <div class="dtm-graphic-bar">
+            <span>ARP.GEN</span>
+            <span class="ver">v6.0</span>
+          </div>
+          <svg viewBox="0 0 220 90">
+            <line x1="10" y1="15" x2="210" y2="15" stroke="currentColor" stroke-opacity="0.25" stroke-width="1"/>
+            <line x1="10" y1="29" x2="210" y2="29" stroke="currentColor" stroke-opacity="0.25" stroke-width="1"/>
+            <line x1="10" y1="43" x2="210" y2="43" stroke="currentColor" stroke-opacity="0.25" stroke-width="1"/>
+            <line x1="10" y1="57" x2="210" y2="57" stroke="currentColor" stroke-opacity="0.25" stroke-width="1"/>
+            <line x1="10" y1="71" x2="210" y2="71" stroke="currentColor" stroke-opacity="0.25" stroke-width="1"/>
+            <polyline points="20,71 52,43 84,29 116,15 148,43 180,29 200,57" fill="none" stroke="var(--red)" stroke-width="2"/>
+            <circle cx="20" cy="71" r="3.5" fill="var(--red)"/>
+            <circle cx="52" cy="43" r="3.5" fill="var(--ink)"/>
+            <circle cx="84" cy="29" r="3.5" fill="var(--ink)"/>
+            <circle cx="116" cy="15" r="4" fill="var(--red)"/>
+            <circle cx="148" cy="43" r="3.5" fill="var(--ink)"/>
+            <circle cx="180" cy="29" r="3.5" fill="var(--ink)"/>
+            <circle cx="200" cy="57" r="3.5" fill="var(--red)"/>
+          </svg>
+          <div class="dtm-graphic-bar">
+            <span>OPEN TUNING</span>
+            <span>MIDI / TAB</span>
+          </div>
+        </a>
+        <div class="game-id"><span>TOOL-01</span><span class="tag">LATEST: v6</span></div>
+      </div>
       <div class="game-body">
         <h2><a class="title" href="arpgen/">Midwest Arp</a></h2>
         <p class="game-sub">エモ／マスロック アルペジオ生成ツール</p>
         <p>開放弦チューニング上でコードをボイシングし、アルペジオ／タッピング／スライド等を含むフレーズを生成します。候補を多数作って音楽的に採点し、使えるものだけを提示。カポタスト操作、コード進行の手入力、雰囲気の7軸調整、MIDI／TAB書き出しに対応。同じコード進行で複雑なリフを同時生成し、Arpと別々にMIDI書き出しもできます。</p>
         <p class="game-meta">生成ツール<span>ブラウザ / MIDI書き出し</span></p>
-        <a class="play" href="arpgen/">最新版（v6）を開く</a>
-        <a class="play" href="arpgen/v5/">旧版（v5）</a>
-        <a class="play" href="arpgen/v4/">旧版（v4）</a>
-        <a class="play" href="arpgen/v3/">旧版（v3）</a>
+        <div class="game-actions">
+          <a class="play primary" href="arpgen/">最新版（v6）を開く</a>
+          <a class="play ghost" href="arpgen/v5/">旧版（v5）</a>
+          <a class="play ghost" href="arpgen/v4/">旧版（v4）</a>
+          <a class="play ghost" href="arpgen/v3/">旧版（v3）</a>
+        </div>
       </div>
     </li>
   </ul>
+
+  <footer>
+    <span>© waniwave</span>
+    <span>WANIWAVE.COM // DTM</span>
+  </footer>
+
+</div>
 </div>
 </body>
 </html>

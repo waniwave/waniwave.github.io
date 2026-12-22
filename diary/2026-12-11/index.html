@@ -17,16 +17,37 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<script src="../../assets/theme.js"></script>
 <link rel="stylesheet" href="../../assets/style.css">
 </head>
 <body>
 <div class="wrap">
+<div class="sf-frame">
+  <span class="sf-corner tl" aria-hidden="true"></span>
+  <span class="sf-corner tr" aria-hidden="true"></span>
+  <span class="sf-corner bl" aria-hidden="true"></span>
+  <span class="sf-corner br" aria-hidden="true"></span>
   <header class="bar">
-    <a class="home" href="../../">waniwave.com</a>
+    <a class="brand" href="../../"><span class="mark">/</span>WANIWAVE.COM</a>
+    <div class="nav-group">
+      <nav class="site-nav" aria-label="サイト内ナビゲーション">
+        <a href="../../"><span class="idx">[00]</span>TOP</a>
+        <a href="../../games/"><span class="idx">[01]</span>GAMES</a>
+        <a href="../../dtm/"><span class="idx">[02]</span>DTM</a>
+        <a href="../" aria-current="page"><span class="idx">[03]</span>DIARY</a>
+      </nav>
+      <div class="bar-tools">
+        <button class="theme-btn" type="button" data-theme-toggle aria-pressed="false">DARK</button>
+      </div>
+    </div>
   </header>
   <section class="page-head">
-    <h1 class="page-title">Diary<span class="caret" aria-hidden="true"></span></h1>
-    <p class="page-lead"><a class="title" href="../">ダイアリー一覧へ戻る</a></p>
+    <div>
+      <div class="page-dir">DIR // /DIARY/2026-12-11/</div>
+      <h1 class="page-title">Diary<span class="caret" aria-hidden="true"></span></h1>
+      <p class="page-lead"><a class="title" href="../">ダイアリー一覧へ戻る</a></p>
+    </div>
+    <div class="page-badge">2026-12-11</div>
   </section>
   <section class="sec">
     <h2>Entry</h2>
@@ -54,7 +75,11 @@
       </div>
     </div>
   </section>
-  <footer>© waniwave</footer>
+  <footer>
+    <span>© waniwave</span>
+    <span>WANIWAVE.COM // DIARY</span>
+  </footer>
+</div>
 </div>
 <script src="../diary.js"></script>
 </body>

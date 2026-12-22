@@ -17,87 +17,142 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<script src="../assets/theme.js"></script>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <div class="wrap">
+<div class="sf-frame">
+  <span class="sf-corner tl" aria-hidden="true"></span>
+  <span class="sf-corner tr" aria-hidden="true"></span>
+  <span class="sf-corner bl" aria-hidden="true"></span>
+  <span class="sf-corner br" aria-hidden="true"></span>
 
   <header class="bar">
-    <a class="home" href="../">waniwave.com</a>
+    <a class="brand" href="../"><span class="mark">/</span>WANIWAVE.COM</a>
+    <div class="nav-group">
+      <nav class="site-nav" aria-label="サイト内ナビゲーション">
+        <a href="../"><span class="idx">[00]</span>TOP</a>
+        <a href="./" aria-current="page"><span class="idx">[01]</span>GAMES</a>
+        <a href="../dtm/"><span class="idx">[02]</span>DTM</a>
+        <a href="../diary/"><span class="idx">[03]</span>DIARY</a>
+      </nav>
+      <div class="bar-tools">
+        <button class="theme-btn" type="button" data-theme-toggle aria-pressed="false">DARK</button>
+      </div>
+    </div>
   </header>
 
   <section class="page-head">
-    <h1 class="page-title">Games<span class="caret" aria-hidden="true"></span></h1>
-    <p class="page-lead">AIと一緒に作ったブラウザゲームを置いています。インストール不要で、そのまま遊べます。</p>
+    <div>
+      <div class="page-dir">DIR // /GAMES/</div>
+      <h1 class="page-title">Games<span class="caret" aria-hidden="true"></span></h1>
+      <p class="page-lead">AIと一緒に作ったブラウザゲームを置いています。インストール不要で、そのまま遊べます。</p>
+    </div>
+    <div class="page-badge">TOTAL: 06 TITLES</div>
   </section>
 
   <!-- ゲームを足すときは <li class="game"> … </li> を丸ごとコピーして上に追加 -->
   <ul class="games">
     <li class="game">
-      <a class="thumb" href="notochord/" tabindex="-1" aria-hidden="true"><img src="notochord/thumb.jpg" alt="" width="1200" height="630" loading="lazy"></a>
+      <div class="game-media">
+        <a class="thumb" href="notochord/" tabindex="-1" aria-hidden="true"><img src="notochord/thumb.jpg" alt="" width="1200" height="630" loading="lazy"></a>
+        <div class="game-id"><span>G-06</span><span class="tag">PLAYABLE</span></div>
+      </div>
       <div class="game-body">
         <h2><a class="title" href="notochord/">NOTOCHORD</a></h2>
         <p class="game-sub">神経接続を確認。目覚めよ、検体 #01。</p>
         <p>巨大製薬コンツェルンの生体演算中枢『SPINE』へ神経接続して潜り、深層の機密データを抜き取るパズル×ローグライト。5×7の盤面でノードをつないで連結させ、企業の免疫監査官を倒しながら潜っていく。契約編（RANK D〜A）を抜けた先には、終わりのない深淵潜行が待つ。スマホではホーム画面に追加すると、アプリのように開ける。</p>
         <p class="game-meta">パズル、ローグライト<span>スマホ縦画面推奨 / PC</span></p>
-        <a class="play" href="notochord/">遊ぶ</a>
+        <div class="game-actions">
+          <a class="play" href="notochord/">遊ぶ</a>
+        </div>
       </div>
     </li>
     <li class="game">
-      <a class="thumb" href="../taabuka/" tabindex="-1" aria-hidden="true"><img src="../taabuka/thumb.jpg" alt="" width="1200" height="630" loading="lazy"></a>
+      <div class="game-media">
+        <a class="thumb" href="../taabuka/" tabindex="-1" aria-hidden="true"><img src="../taabuka/thumb.jpg" alt="" width="1200" height="630" loading="lazy"></a>
+        <div class="game-id"><span>G-05</span><span class="tag">PLAYABLE</span></div>
+      </div>
       <div class="game-body">
         <h2><a class="title" href="../taabuka/">ター深（ぶか）</a></h2>
         <p class="game-sub">宿の床下に、ター深がある。</p>
         <p>宿の床下に広がるター深へ潜って、札を拾って、帰ってくるデッキ構築ローグライト。地下帳場、襖の迷い、議論の淵、欠番区画、Tier8の5つの層を抜けた先、B16の最深部で最後の戦いが待つ。その下にも、名前のない階がどこまでも続く。寄り道には、屋台通り、旧校舎、湯けむり坑、ゲーセン跡、廃工場、過去ログ倉庫、神社の裏山、床上、運営の地下の9つのテーマの穴もある。持ち帰った宿銭とお土産で宿を改装し、宿泊客（全8人）を増やしながら何度でも潜る。スマホではホーム画面に追加すると、アプリのように開ける。</p>
         <p class="game-meta">デッキ構築ローグライト<span>スマホ縦画面推奨 / PC</span></p>
-        <a class="play" href="../taabuka/">遊ぶ</a>
+        <div class="game-actions">
+          <a class="play" href="../taabuka/">遊ぶ</a>
+        </div>
       </div>
     </li>
     <li class="game">
-      <a class="thumb" href="hotori/" tabindex="-1" aria-hidden="true"><img src="hotori/thumb.jpg" alt="" width="1200" height="630" loading="lazy"></a>
+      <div class="game-media">
+        <a class="thumb" href="hotori/" tabindex="-1" aria-hidden="true"><img src="hotori/thumb.jpg" alt="" width="1200" height="630" loading="lazy"></a>
+        <div class="game-id"><span>G-04</span><span class="tag">PLAYABLE</span></div>
+      </div>
       <div class="game-body">
         <h2><a class="title" href="hotori/">ター宿のほとり</a></h2>
         <p class="game-sub">強さ議論スレの宿で、4人で札を取りあう</p>
         <p>手札を回しながら1枚ずつ札を取り、カテゴリのティアを上げ下げして点を競うドラフト型のカードゲーム。収録は45セット312種。CPU戦のほか、部屋番号を伝えればオンラインで4人対戦もできる。</p>
         <p class="game-meta">カードゲーム、4人対戦<span>PC / スマホ</span></p>
-        <a class="play" href="hotori/">遊ぶ</a>
+        <div class="game-actions">
+          <a class="play" href="hotori/">遊ぶ</a>
+        </div>
       </div>
     </li>
     <li class="game">
-      <a class="thumb" href="chahan/" tabindex="-1" aria-hidden="true"><img src="chahan/thumb.jpg" alt="" width="1200" height="630" loading="lazy"></a>
+      <div class="game-media">
+        <a class="thumb" href="chahan/" tabindex="-1" aria-hidden="true"><img src="chahan/thumb.jpg" alt="" width="1200" height="630" loading="lazy"></a>
+        <div class="game-id"><span>G-03</span><span class="tag">PLAYABLE</span></div>
+      </div>
       <div class="game-body">
         <h2><a class="title" href="chahan/">プロトコルチャーハン</a></h2>
         <p class="game-sub">PROTOCOL CHAHAN // CRACKSPEED</p>
         <p>ヨコハマ・ポートランド・ディヴィジョン。ジャンク漁りのチャンカーが拾ったのは、地図から消えた四つ星中華の、最後の一皿だった。敵のメモリを引っこ抜いて奪い、自分に挿して技を覚える、ハックと熱管理のコマンドバトルRPG。</p>
         <p class="game-extra"><a href="chahan/guide.pdf" target="_blank" rel="noopener">攻略本『プロトコルチャーハン 解体真書』（PDF）</a></p>
         <p class="game-meta">RPG<span>PC / スマホ</span></p>
-        <a class="play" href="chahan/">遊ぶ</a>
+        <div class="game-actions">
+          <a class="play" href="chahan/">遊ぶ</a>
+        </div>
       </div>
     </li>
     <li class="game">
-      <a class="thumb" href="tarjuku/" tabindex="-1" aria-hidden="true"><img src="tarjuku/thumb.jpg" alt="" width="1200" height="630" loading="lazy"></a>
+      <div class="game-media">
+        <a class="thumb" href="tarjuku/" tabindex="-1" aria-hidden="true"><img src="tarjuku/thumb.jpg" alt="" width="1200" height="630" loading="lazy"></a>
+        <div class="game-id"><span>G-02</span><span class="tag">PLAYABLE</span></div>
+      </div>
       <div class="game-body">
         <h2><a class="title" href="tarjuku/">ター宿</a></h2>
         <p class="game-sub">TAAM-JUKU　強さ議論スレの宿</p>
         <p>タームたちが泊まる宿へようこそ。廊下を歩き、タームと話して札を集め、組み合わせで強さを議論する。3つの座敷を取り合うカードバトルと、宿の探索のゲーム。</p>
         <p class="game-meta">探索、カードバトル<span>PC / スマホ</span></p>
-        <a class="play" href="tarjuku/">遊ぶ</a>
+        <div class="game-actions">
+          <a class="play" href="tarjuku/">遊ぶ</a>
+        </div>
       </div>
     </li>
     <li class="game">
-      <a class="thumb" href="noren/" tabindex="-1" aria-hidden="true"><img src="noren/thumb.jpg" alt="" width="1200" height="630" loading="lazy"></a>
+      <div class="game-media">
+        <a class="thumb" href="noren/" tabindex="-1" aria-hidden="true"><img src="noren/thumb.jpg" alt="" width="1200" height="630" loading="lazy"></a>
+        <div class="game-id"><span>G-01</span><span class="tag">PLAYABLE</span></div>
+      </div>
       <div class="game-body">
         <h2><a class="title" href="noren/">暖簾の外側</a></h2>
         <p class="game-sub">リミナル・スペース・オペラ 続編</p>
         <p>元賞金稼ぎリロイが、ネオ・トーキョーの路地裏でラーメン屋を開く。具材を選んで一杯を組み立て、値段を決めて店を回す、経営と料理のシミュレーション。</p>
         <p class="game-meta">シミュレーション<span>PC / スマホ</span></p>
-        <a class="play" href="noren/">遊ぶ</a>
+        <div class="game-actions">
+          <a class="play" href="noren/">遊ぶ</a>
+        </div>
       </div>
     </li>
   </ul>
 
-  <footer>© waniwave</footer>
+  <footer>
+    <span>© waniwave</span>
+    <span>WANIWAVE.COM // GAMES</span>
+  </footer>
 
+</div>
 </div>
 </body>
 </html>

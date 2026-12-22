@@ -22,37 +22,80 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<script src="assets/theme.js"></script>
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <div class="wrap">
+<div class="sf-frame">
+  <span class="sf-corner tl" aria-hidden="true"></span>
+  <span class="sf-corner tr" aria-hidden="true"></span>
+  <span class="sf-corner bl" aria-hidden="true"></span>
+  <span class="sf-corner br" aria-hidden="true"></span>
 
   <header class="bar">
-    <div class="side">
-    <nav class="lang" aria-label="言語">
-      <a href="./" aria-current="page" lang="ja">JA</a>
-      <a href="en/" lang="en" hreflang="en">EN</a>
-    </nav>
+    <a class="brand" href="./"><span class="mark">/</span>WANIWAVE.COM</a>
+    <div class="nav-group">
+      <nav class="site-nav" aria-label="サイト内ナビゲーション">
+        <a href="./" aria-current="page"><span class="idx">[00]</span>TOP</a>
+        <a href="games/"><span class="idx">[01]</span>GAMES</a>
+        <a href="dtm/"><span class="idx">[02]</span>DTM</a>
+        <a href="diary/"><span class="idx">[03]</span>DIARY</a>
+      </nav>
+      <div class="bar-tools">
+        <nav class="lang" aria-label="言語">
+          <a href="./" aria-current="page" lang="ja">JA</a>
+          <span class="div" aria-hidden="true">/</span>
+          <a href="en/" lang="en" hreflang="en">EN</a>
+        </nav>
+        <button class="theme-btn" type="button" data-theme-toggle aria-pressed="false">DARK</button>
+      </div>
     </div>
   </header>
 
-  <section class="hero" aria-label="ワニウエイブ">
-    <h1 class="name">ワニウエイブ<span class="sep">/</span>文章書く彦</h1>
-    <p class="enemy" lang="en">Your Enemy.<span class="caret" aria-hidden="true"></span></p>
-    <p class="roles">ラッパー<span class="slash">/</span>ライター<span class="slash">/</span>トラックメーカー</p>
-    <ul class="pillars">
-      <li><a href="https://soundcloud.com/waniwave" target="_blank" rel="noopener">SoundCloud</a></li>
-      <li><a href="https://henrec.bandcamp.com/" target="_blank" rel="noopener">Bandcamp</a></li>
-      <li><a href="https://x.com/waniwave" target="_blank" rel="noopener">X</a></li>
-      <li><a href="https://note.com/wanwe" target="_blank" rel="noopener">note</a></li>
-      <li><a href="games/">Games</a></li>
-      <li><a href="diary/">Diary</a></li>
-      <li><a href="dtm/">DTM</a></li>
-    </ul>
+  <section class="hero-grid" aria-label="ワニウエイブ">
+    <div class="hero">
+      <h1 class="name">ワニウエイブ<span class="sep">/</span>文章書く彦</h1>
+      <p class="enemy" lang="en">Your Enemy.<span class="caret" aria-hidden="true"></span></p>
+      <p class="roles">ラッパー<span class="slash">/</span>ライター<span class="slash">/</span>トラックメーカー</p>
+    </div>
+    <aside class="hero-meta" aria-label="ページ内目次">
+      <div>
+        <div class="status-line"><span class="pulse-dot" aria-hidden="true"></span>ACTIVE</div>
+        <div class="meta-sub">EST. 2012 — JP</div>
+      </div>
+      <ul class="sec-toc">
+        <li><a href="#about"><span>01</span>ABOUT</a></li>
+        <li><a href="#writing"><span>02</span>WRITING</a></li>
+        <li><a href="#music"><span>03</span>MUSIC</a></li>
+        <li><a href="#radio"><span>04</span>RADIO</a></li>
+        <li><a href="#work"><span>05</span>WORK</a></li>
+        <li><a href="#contact"><span>06</span>CONTACT</a></li>
+      </ul>
+    </aside>
   </section>
 
+  <div class="channel-bar">
+    <ul class="pillars" aria-label="外部チャンネル">
+      <li class="strip-label" aria-hidden="true">CHANNELS //</li>
+      <li><a href="https://soundcloud.com/waniwave" target="_blank" rel="noopener">SoundCloud ↗</a></li>
+      <li><a href="https://henrec.bandcamp.com/" target="_blank" rel="noopener">Bandcamp ↗</a></li>
+      <li><a href="https://x.com/waniwave" target="_blank" rel="noopener">X ↗</a></li>
+      <li><a href="https://note.com/wanwe" target="_blank" rel="noopener">note ↗</a></li>
+    </ul>
+    <ul class="index-links" aria-label="サイト内コンテンツ">
+      <li class="strip-label" aria-hidden="true">INDEX //</li>
+      <li><a href="games/">Games [06]</a></li>
+      <li><a href="dtm/">DTM [v6]</a></li>
+      <li><a href="diary/">Diary</a></li>
+    </ul>
+  </div>
+
   <section class="sec" id="about">
-    <h2>About</h2>
+    <div class="sec-head">
+      <span class="sec-code">SEC.01</span>
+      <h2>About</h2>
+    </div>
     <div class="body prose">
       <p>ワニウエイブ名義で2012年ごろから活動。ラッパー／トラックメーカーとしていくつかの作品をリリースし、同人ゲームの音楽制作にも携わる。ニイマリコとのユニット Ghostleg では作詞・作曲と打ち込み全般を担当。</p>
       <p>2018年からは Game*Spark にて「文章書く彦」名義でライターとしても活動。ねとらぼ、KAI-YOU、電撃オンラインなどでも執筆。Webラジオ「Game*Sparkのラジオ善意X」ではパーソナリティと放送作家を務める。</p>
@@ -61,7 +104,10 @@
   </section>
 
   <section class="sec" id="writing">
-    <h2>Writing</h2>
+    <div class="sec-head">
+      <span class="sec-code">SEC.02</span>
+      <h2>Writing</h2>
+    </div>
     <div class="body">
       <ul class="rows">
         <li class="row">
@@ -101,7 +147,10 @@
   </section>
 
   <section class="sec" id="music">
-    <h2>Music</h2>
+    <div class="sec-head">
+      <span class="sec-code">SEC.03</span>
+      <h2>Music</h2>
+    </div>
     <div class="body">
       <ul class="rows music">
         <li class="row">
@@ -139,7 +188,10 @@
   </section>
 
   <section class="sec" id="radio">
-    <h2>Radio</h2>
+    <div class="sec-head">
+      <span class="sec-code">SEC.04</span>
+      <h2>Radio</h2>
+    </div>
     <div class="body">
       <ul class="rows music">
         <li class="row">
@@ -154,18 +206,24 @@
   </section>
 
   <section class="sec" id="work">
-    <h2>Work with me</h2>
+    <div class="sec-head">
+      <span class="sec-code">SEC.05</span>
+      <h2>Work with me</h2>
+    </div>
     <div class="body">
       <ul class="work">
         <li>
+          <span class="work-code">01 / WRITE</span>
           <h3>執筆</h3>
           <p>カルチャー記事、批評・レビュー（ゲーム、映画、音楽など）、コラムや連載。</p>
         </li>
         <li>
+          <span class="work-code">02 / LYRICS</span>
           <h3>作詞</h3>
           <p>ラッパーとして書いてきた言葉の技術で、歌詞を書きます。</p>
         </li>
         <li>
+          <span class="work-code">03 / TRACK</span>
           <h3>楽曲提供</h3>
           <p>トラックメーカーとして、作品や映像、アーティストへの楽曲を制作します。</p>
         </li>
@@ -174,20 +232,27 @@
   </section>
 
   <section class="sec" id="contact">
-    <h2>Contact</h2>
+    <div class="sec-head">
+      <span class="sec-code">SEC.06</span>
+      <h2>Contact</h2>
+    </div>
     <div class="body">
       <div class="mail">
         <span class="addr">waniwave(at)gmail.com</span>
-        <button class="copy" type="button" id="copy-mail" data-done="コピーしました">アドレスをコピー</button>
+        <button class="copy" type="button" id="copy-mail" data-done="COPIED">アドレスをコピー</button>
       </div>
       <p class="contact-note">ご依頼・ご相談はメールでお気軽にどうぞ。(at) を @ に置き換えてください。</p>
       <p class="contact-links"><a href="https://x.com/waniwave" target="_blank" rel="noopener">X @waniwave</a></p>
-      <p class="support"><span>支援はこちら</span><a href="https://codoc.jp/sites/waniwave/" target="_blank" rel="noopener">codoc</a><a href="https://www.amazon.jp/hz/wishlist/ls/28IZRN7VQ9T33" target="_blank" rel="noopener">ほしいものリスト</a></p>
+      <p class="support"><span>SUPPORT //</span><a href="https://codoc.jp/sites/waniwave/" target="_blank" rel="noopener">codoc</a><a href="https://www.amazon.jp/hz/wishlist/ls/28IZRN7VQ9T33" target="_blank" rel="noopener">ほしいものリスト</a></p>
     </div>
   </section>
 
-  <footer>© waniwave</footer>
+  <footer>
+    <span>© waniwave</span>
+    <span>WANIWAVE.COM // STATIC ARCHIVE</span>
+  </footer>
 
+</div>
 </div>
 <script>
 (function () {
